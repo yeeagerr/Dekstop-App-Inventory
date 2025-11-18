@@ -8,7 +8,7 @@ class Database:
             password="",
             database="db_warehouse"
         )
-        self.cursor = self.mydb.cursor()
+        self.cursor = self.mydb.cursor() 
         print("Database terkoneksi wei")
 
     def run(self, query, params=None, commit=False):
@@ -17,6 +17,10 @@ class Database:
             self.mydb.commit()
         return self.cursor
 
-    # def close(self):
-    #     self.cursor.close()
-    #     self.mydb.close()
+    def fetch_all(self, query, params=None):
+        self.cursor.execute(query, params)
+        return self.cursor.fetchall()   
+    
+    def fetch_one(self, query, params=None):
+        self.cursor.execute(query, params)
+        return self.cursor.fetchone()  
