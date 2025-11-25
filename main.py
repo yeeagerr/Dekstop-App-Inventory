@@ -270,11 +270,11 @@ class App(ctk.CTk):
         welcome_label_sidebar.pack(pady=20)
         
         menu_items = [
-            ("🏠 Dashboard", "dashboard"),
-            ("📊 Analytics", "analytics"),
-            ("👥 Users", "users"),
-            ("📦 Products", "products"),
-            ("⚙️ Settings", "settings"),
+            ("Dashboard"  , "dashboard"),
+            ("Kategori"   , "analytics"),
+            ("Users"      , "users"),
+            ("Barang"     , "products"),
+            ("Peminjaman" , "settings"),
         ]
         
         self.sidebar_buttons = {}
