@@ -1,5 +1,6 @@
 import customtkinter as ctk
 from PIL import Image
+from types import SimpleNamespace
 
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
@@ -22,9 +23,11 @@ class App(ctk.CTk):
         self.title("Aplikasi Saya")
         self.geometry("900x600")
         self.configure(fg_color="white")
+        
+        self.current_user = None
 
-        self.sidebar = ctk.CTkFrame(self, width=200, corner_radius=0, fg_color="white")
-        self.sidebar.pack(side="left", fill="y")
+        self.main_container = ctk.CTkFrame(self, corner_radius=0, fg_color="white")
+        self.main_container.pack(fill="both", expand=True)
 
         self.carousel_images = [
             "./assets/img/mask.png",
@@ -43,14 +46,6 @@ class App(ctk.CTk):
             )
             self.carousel_ctk_images.append(img)
 
-        self.label_sidebar = ctk.CTkLabel(self.sidebar, text="", image=self.carousel_ctk_images[0])
-        self.label_sidebar.pack(pady=20)
-
-        self.after(3000, self.carousel_next_auto)
-
-        self.main = ctk.CTkFrame(self, corner_radius=0, fg_color="white")
-        self.main.pack(side="right", fill="both", expand=True, padx=40, pady=40)
-
         self.show_register()
 
     def carousel_next_auto(self):
@@ -59,12 +54,25 @@ class App(ctk.CTk):
         self.after(3000, self.carousel_next_auto)
 
     def clear_main_frame(self):
-        for widget in self.main.winfo_children():
+        for widget in self.main_container.winfo_children():
             widget.destroy()
 
+    def setup_login_register_layout(self):
+        """Setup layout untuk login dan register"""
+        self.sidebar = ctk.CTkFrame(self.main_container, width=200, corner_radius=0, fg_color="white")
+        self.sidebar.pack(side="left", fill="y")
+
+        self.label_sidebar = ctk.CTkLabel(self.sidebar, text="", image=self.carousel_ctk_images[0])
+        self.label_sidebar.pack(pady=20)
+
+        self.after(3000, self.carousel_next_auto)
+
+        self.main = ctk.CTkFrame(self.main_container, corner_radius=0, fg_color="white")
+        self.main.pack(side="right", fill="both", expand=True, padx=40, pady=40)
 
     def show_login(self):
         self.clear_main_frame()
+        self.setup_login_register_layout()
 
         self.label_main = ctk.CTkLabel(
             self.main,
@@ -120,6 +128,7 @@ class App(ctk.CTk):
 
     def show_register(self):
         self.clear_main_frame()
+        self.setup_login_register_layout()
 
         self.label_main = ctk.CTkLabel(
             self.main,
@@ -193,10 +202,14 @@ class App(ctk.CTk):
             self.status_label_login.configure(text="Email dan password harus diisi!")
             return
             
-        user = True
-        if user:
+        query_find_user = "SELECT * FROM users where email = %s AND password = %s " 
+        findUser = db.fetch_one(query_find_user, (email, password))
+        
+        if findUser:
+            user = SimpleNamespace(**findUser)
+            self.current_user = user
             self.status_label_login.configure(text="Login berhasil!", text_color="green")
-            self.after(1000, self.show_dashboard, user)
+            self.after(1000, self.show_dashboard)
         else:
             self.status_label_login.configure(text="Email atau password salah!")
 
@@ -207,7 +220,6 @@ class App(ctk.CTk):
         password = self.password_register.get()
         username = self.username.get()
 
-        # Validation
         if not all([first, last, email, password, username]):
             self.status_label_register.configure(text="Semua field harus diisi!")
             return
@@ -229,39 +241,207 @@ class App(ctk.CTk):
         except Exception as e:
             self.status_label_register.configure(text=f"Error: {str(e)}")
 
-    def show_dashboard(self, user):
+    def show_dashboard(self):
+        """Menampilkan dashboard dengan sidebar yang berbeda"""
         self.clear_main_frame()
-
-        welcome_label = ctk.CTkLabel(
-            self.main,
-            text=f"Selamat Datang, {user.fullname}!",
-            font=("Arial", 32, "bold")
+        
+        dashboard_container = ctk.CTkFrame(self.main_container, corner_radius=0, fg_color="white")
+        dashboard_container.pack(fill="both", expand=True)
+        
+        sidebar_dashboard = ctk.CTkFrame(
+            dashboard_container, 
+            width=250, 
+            corner_radius=0, 
+            fg_color="#2C3E50"
         )
-        welcome_label.pack(pady=(100, 20))
-
-        email_label = ctk.CTkLabel(
-            self.main,
-            text=f"Email: {user.email}",
-            font=("Arial", 18)
+        sidebar_dashboard.pack(side="left", fill="y")
+        sidebar_dashboard.pack_propagate(False)
+        
+        sidebar_header = ctk.CTkFrame(sidebar_dashboard, fg_color="#34495E", height=100)
+        sidebar_header.pack(fill="x", padx=10, pady=10)
+        sidebar_header.pack_propagate(False)
+        
+        welcome_label_sidebar = ctk.CTkLabel(
+            sidebar_header,
+            text=f"Halo, {self.current_user.username}!",
+            font=("Arial", 16, "bold"),
+            text_color="white"
         )
-        email_label.pack(pady=(0, 10))
-
-        username_label = ctk.CTkLabel(
-            self.main,
-            text=f"Username: {user.username}",
-            font=("Arial", 18)
+        welcome_label_sidebar.pack(pady=20)
+        
+        menu_items = [
+            ("🏠 Dashboard", "dashboard"),
+            ("📊 Analytics", "analytics"),
+            ("👥 Users", "users"),
+            ("📦 Products", "products"),
+            ("⚙️ Settings", "settings"),
+        ]
+        
+        self.sidebar_buttons = {}
+        
+        for text, key in menu_items:
+            btn = ctk.CTkButton(
+                sidebar_dashboard,
+                text=text,
+                fg_color="transparent",
+                hover_color="#34495E",
+                anchor="w",
+                font=("Arial", 14),
+                height=45,
+                command=lambda k=key: self.show_dashboard_content(k)
+            )
+            btn.pack(fill="x", padx=10, pady=5)
+            self.sidebar_buttons[key] = btn
+        
+        logout_frame = ctk.CTkFrame(sidebar_dashboard, fg_color="transparent")
+        logout_frame.pack(side="bottom", fill="x", padx=10, pady=20)
+        
+        btn_logout_sidebar = ctk.CTkButton(
+            logout_frame,
+            text="🚪 Logout",
+            fg_color="#E74C3C",
+            hover_color="#C0392B",
+            command=self.logout
         )
-        username_label.pack(pady=(0, 30))
+        btn_logout_sidebar.pack(fill="x")
+        
+        self.content_area = ctk.CTkFrame(dashboard_container, corner_radius=0, fg_color="#ECF0F1")
+        self.content_area.pack(side="right", fill="both", expand=True)
+        
+        self.show_dashboard_content("dashboard")
 
-        btn_logout = ctk.CTkButton(
-            self.main,
-            text="Logout",
-            height=45,
-            width=150,
-            corner_radius=8,
-            command=self.show_welcome_screen
+    def show_dashboard_content(self, content_type):
+        """Menampilkan konten berdasarkan tipe yang dipilih"""
+        for widget in self.content_area.winfo_children():
+            widget.destroy()
+        
+        for key, btn in self.sidebar_buttons.items():
+            if key == content_type:
+                btn.configure(fg_color="#34495E")
+            else:
+                btn.configure(fg_color="transparent")
+        
+        header_frame = ctk.CTkFrame(self.content_area, fg_color="white", height=80)
+        header_frame.pack(fill="x", padx=20, pady=20)
+        header_frame.pack_propagate(False)
+        
+        content_titles = {
+            "dashboard": "Dashboard Utama",
+            "analytics": "Analytics & Reports",
+            "users": "Manajemen Pengguna",
+            "products": "Manajemen Produk",
+            "settings": "Pengaturan Sistem"
+        }
+        
+        title_label = ctk.CTkLabel(
+            header_frame,
+            text=content_titles.get(content_type, "Dashboard"),
+            font=("Arial", 24, "bold")
         )
-        btn_logout.pack(pady=20)
+        title_label.pack(side="left", padx=30, pady=20)
+        
+        content_frame = ctk.CTkFrame(self.content_area, fg_color="transparent")
+        content_frame.pack(fill="both", expand=True, padx=20, pady=10)
+        
+        if content_type == "dashboard":
+            self.show_dashboard_main(content_frame)
+        elif content_type == "analytics":
+            self.show_analytics_content(content_frame)
+        elif content_type == "users":
+            self.show_users_content(content_frame)
+        elif content_type == "products":
+            self.show_products_content(content_frame)
+        elif content_type == "settings":
+            self.show_settings_content(content_frame)
+
+    def show_dashboard_main(self, parent_frame):
+        """Konten dashboard utama"""
+        welcome_card = ctk.CTkFrame(parent_frame, fg_color="white", corner_radius=10)
+        welcome_card.pack(fill="x", pady=10)
+        
+        welcome_text = ctk.CTkLabel(
+            welcome_card,
+            text=f"Selamat datang di Dashboard, {self.current_user.fullname}!",
+            font=("Arial", 18, "bold"),
+            text_color="#2C3E50"
+        )
+        welcome_text.pack(padx=20, pady=20, anchor="w")
+        
+        stats_frame = ctk.CTkFrame(parent_frame, fg_color="transparent")
+        stats_frame.pack(fill="x", pady=20)
+        
+        stats_data = [
+            ("Total Users", "1,234", "#3498DB"),
+            ("Products", "567", "#2ECC71"),
+            ("Orders", "89", "#E74C3C"),
+            ("Revenue", "₹12.3M", "#F39C12")
+        ]
+        
+        for i, (title, value, color) in enumerate(stats_data):
+            stat_card = ctk.CTkFrame(stats_frame, fg_color="white", corner_radius=10)
+            stat_card.grid(row=0, column=i, padx=10, sticky="ew")
+            stats_frame.columnconfigure(i, weight=1)
+            
+            value_label = ctk.CTkLabel(
+                stat_card,
+                text=value,
+                font=("Arial", 24, "bold"),
+                text_color=color
+            )
+            value_label.pack(padx=20, pady=(20, 5))
+            
+            title_label = ctk.CTkLabel(
+                stat_card,
+                text=title,
+                font=("Arial", 12),
+                text_color="#7F8C8D"
+            )
+            title_label.pack(padx=20, pady=(0, 20))
+
+    def show_analytics_content(self, parent_frame):
+        """Konten ANALISIS WOI"""
+        content_label = ctk.CTkLabel(
+            parent_frame,
+            text="Analytics & Reports Content",
+            font=("Arial", 18),
+            text_color="#2C3E50"
+        )
+        content_label.pack(pady=50)
+
+    def show_users_content(self, parent_frame):
+        """Konten manajemen users"""
+        content_label = ctk.CTkLabel(
+            parent_frame,
+            text="User Management Content",
+            font=("Arial", 18),
+            text_color="#2C3E50"
+        )
+        content_label.pack(pady=50)
+
+    def show_products_content(self, parent_frame):
+        """Konten manajemen products"""
+        content_label = ctk.CTkLabel(
+            parent_frame,
+            text="Product Management Content",
+            font=("Arial", 18),
+            text_color="#2C3E50"
+        )
+        content_label.pack(pady=50)
+
+    def show_settings_content(self, parent_frame):
+        """Konten settings"""
+        content_label = ctk.CTkLabel(
+            parent_frame,
+            text="System Settings Content",
+            font=("Arial", 18),
+            text_color="#2C3E50"
+        )
+        content_label.pack(pady=50)
+
+    def logout(self):
+        """Logout dan kembali ke login"""
+        self.current_user = None
+        self.show_login()
 
 
 if __name__ == "__main__":

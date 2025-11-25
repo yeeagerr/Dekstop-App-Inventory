@@ -8,7 +8,7 @@ class Database:
             password="",
             database="db_warehouse"
         )
-        self.cursor = self.mydb.cursor() 
+        self.cursor = self.mydb.cursor(dictionary=True) 
         print("Database terkoneksi wei")
 
     def run(self, query, params=None, commit=False):
