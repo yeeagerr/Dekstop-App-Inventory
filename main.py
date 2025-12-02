@@ -8,6 +8,7 @@ ctk.set_default_color_theme("blue")
 from database import Database
 from models.kategori import Kategori
 from models.user import User
+from auth import Auth
 
 db = Database()
 
@@ -121,7 +122,7 @@ class App(ctk.CTk):
             height=50,
             width=360,
             corner_radius=12,
-            fg_color="#2B2B2B",   
+            fg_color="#152768",   
             hover_color="#444444",
             command=self.handle_login
         )
@@ -210,7 +211,7 @@ class App(ctk.CTk):
             height=50,
             width=360,
             corner_radius=12,
-            fg_color="#2B2B2B",
+            fg_color="#152768",
             hover_color="#444444",
             command=self.handle_register
         )
@@ -235,16 +236,9 @@ class App(ctk.CTk):
         self.first_name.focus()
 
     def handle_login(self):
-        email = self.email_login.get()
-        password = self.password_login.get()
-        
-        if not email or not password:
-            self.status_label_login.configure(text="Email dan password harus diisi!")
-            return
-            
-        query_find_user = "SELECT * FROM users where email = %s AND password = %s " 
-        findUser = db.fetch_one(query_find_user, (email, password))
-        
+        auth = Auth(self.email_login, self.password_login)
+        findUser = auth.login_action(db)
+
         if findUser:
             user = SimpleNamespace(**findUser)
             self.current_user = user
