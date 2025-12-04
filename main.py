@@ -2,6 +2,7 @@ import customtkinter as ctk
 from PIL import Image
 from types import SimpleNamespace
 from datetime import datetime
+from tkinter import messagebox
 
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
@@ -329,13 +330,13 @@ class App(ctk.CTk):
         if content_type == "dashboard":
             self.show_dashboard_main(content_frame)
         elif content_type == "Kategori":
-            self.show_analytics_content(content_frame)
+            self.show_kategori_content(content_frame)
         elif content_type == "Users":    
             self.show_users_content(content_frame)
         elif content_type == "Barang":    
             self.show_products_content(content_frame)
         elif content_type == "Peminjaman":    
-            self.show_settings_content(content_frame)
+            self.show_peminjaman_content(content_frame)
 
     def show_dashboard_main(self, parent_frame):
         """Tampilan Dashboard Lengkap dengan Data Real"""
@@ -410,11 +411,11 @@ class App(ctk.CTk):
                 for i in range(len(headers)):
                     row_frame.columnconfigure(i, weight=column_weights[i])
 
-                l_id = str(loan['id'])
-                l_name = str(loan['nama_peminjam'])
-                l_date = str(loan['tanggal_pinjam']) 
-                l_status = str(loan['status'])
-                l_ket = str(loan['keterangan']) if loan['keterangan'] else "-"
+                l_id = loan['id']
+                l_name = loan['nama_peminjam']
+                l_date = loan['tanggal_pinjam'] 
+                l_status = loan['status']
+                l_ket = loan['keterangan'] if loan['keterangan'] else "-"
 
                 status_color = "#27AE60"
                 if "DIPINJAM" in l_status.upper(): status_color = "#E67E22"
@@ -432,8 +433,156 @@ class App(ctk.CTk):
                 ctk.CTkLabel(row_frame, text=l_ket, text_color="#7F8C8D").grid(row=0, column=4, pady=10)
 
     # --- PLACEHOLDER FUNCTIONS ---
-    def show_analytics_content(self, parent_frame):
-        ctk.CTkLabel(parent_frame, text="Halaman Kategori (On Progress)", font=("Arial", 20)).pack(pady=50)
+    # ---------------------------------------------------------
+    # BAGIAN MANAJEMEN KATEGORI
+    # ---------------------------------------------------------
+
+    def show_kategori_content(self, parent_frame):
+        """Halaman Utama CRUD Kategori"""
+        
+        top_frame = ctk.CTkFrame(parent_frame, fg_color="transparent")
+        top_frame.pack(fill="x", pady=(0, 20))
+
+        ctk.CTkLabel(
+            top_frame, 
+            text="Daftar Kategori Barang", 
+            font=("Arial", 20, "bold"),
+            text_color="#2C3E50"
+        ).pack(side="left")
+
+        btn_add = ctk.CTkButton(
+            top_frame,
+            text="+ Tambah Kategori",
+            fg_color="#27AE60",
+            hover_color="#2ECC71",
+            command=lambda: self.open_kategori_form()
+        )
+        btn_add.pack(side="right")
+
+        header_frame = ctk.CTkFrame(parent_frame, fg_color="#34495E", height=40)
+        header_frame.pack(fill="x")
+        
+        headers = ["ID", "Nama Kategori", "Kode Prefix", "Deskripsi", "Aksi"]
+        weights = [1, 3, 2, 4, 2] # Lebar kolom relatif
+
+        for i, h in enumerate(headers):
+            header_frame.columnconfigure(i, weight=weights[i])
+            ctk.CTkLabel(header_frame, text=h, text_color="white", font=("Arial", 12, "bold")).grid(row=0, column=i, pady=10, sticky="ew")
+
+        self.scroll_kategori = ctk.CTkScrollableFrame(parent_frame, fg_color="transparent")
+        self.scroll_kategori.pack(fill="both", expand=True, pady=5)
+        
+        self.refresh_kategori_table()
+
+    def refresh_kategori_table(self):
+        """Mengambil data dari DB dan merender ulang tabel"""
+        # Bersihkan tabel lama
+        for widget in self.scroll_kategori.winfo_children():
+            widget.destroy()
+
+        data_kategori = Kategori.get_all(db)
+
+        if not data_kategori:
+            ctk.CTkLabel(self.scroll_kategori, text="Belum ada data kategori.", text_color="gray").pack(pady=20)
+            return
+
+        weights = [1, 3, 2, 4, 2]
+
+        for idx, item in enumerate(data_kategori):
+            # Warna zebra striping
+            bg_color = "white" if idx % 2 == 0 else "#ECF0F1"
+            
+            row = ctk.CTkFrame(self.scroll_kategori, fg_color=bg_color, corner_radius=5)
+            row.pack(fill="x", pady=2)
+
+            # Render Kolom Data
+            values = [item['id'], item['nama_kategori'], item['kode_prefix'], item['deskripsi']]
+            
+            for i, val in enumerate(values):
+                row.columnconfigure(i, weight=weights[i])
+                ctk.CTkLabel(row, text=str(val), text_color="#2C3E50").grid(row=0, column=i, pady=10)
+
+            # Render Kolom Aksi (Tombol Edit & Hapus)
+            row.columnconfigure(4, weight=weights[4])
+            action_frame = ctk.CTkFrame(row, fg_color="transparent")
+            action_frame.grid(row=0, column=4)
+
+            btn_edit = ctk.CTkButton(action_frame, text="Edit", width=50, fg_color="#F39C12", 
+                                     font=("Arial", 11), height=24,
+                                     command=lambda x=item: self.open_kategori_form(x))
+            btn_edit.pack(side="left", padx=2)
+
+            btn_del = ctk.CTkButton(action_frame, text="Hapus", width=50, fg_color="#C0392B", 
+                                    font=("Arial", 11), height=24,
+                                    command=lambda x=item: self.delete_kategori(x))
+            btn_del.pack(side="left", padx=2)
+
+    def open_kategori_form(self, data=None):
+        """Membuka jendela popup untuk Tambah/Edit"""
+        window = ctk.CTkToplevel(self)
+        window.title("Form Kategori")
+        window.geometry("400x450")
+
+        title_text = "Edit Kategori" if data else "Tambah Kategori Baru"
+        ctk.CTkLabel(window, text=title_text, font=("Arial", 18, "bold")).pack(pady=20)
+
+        ctk.CTkLabel(window, text="Nama Kategori:").pack(anchor="w", padx=20)
+        entry_nama = ctk.CTkEntry(window, width=360)
+        entry_nama.pack(padx=20, pady=(0, 10))
+
+        ctk.CTkLabel(window, text="Kode Prefix (Cth: ELK, MEB):").pack(anchor="w", padx=20)
+        entry_kode = ctk.CTkEntry(window, width=360)
+        entry_kode.pack(padx=20, pady=(0, 10))
+
+        ctk.CTkLabel(window, text="Deskripsi:").pack(anchor="w", padx=20)
+        entry_desc = ctk.CTkTextbox(window, width=360, height=100)
+        entry_desc.pack(padx=20, pady=(0, 20))
+
+        # Jika Edit, isi form dengan data lama
+        if data:
+            entry_nama.insert(0, data['nama_kategori'])
+            entry_kode.insert(0, data['kode_prefix'])
+            entry_desc.insert("1.0", data['deskripsi'])
+
+        def save_data():
+            nama = entry_nama.get()
+            kode = entry_kode.get()
+            desc = entry_desc.get("1.0", "end-1c")
+
+            if not nama or not kode:
+                messagebox.showwarning("Peringatan", "Nama dan Kode Prefix harus diisi!")
+                return
+
+            try:
+                if data:
+                    # Mode UPDATE
+                    kat = Kategori(nama, kode, desc, id=data['id'])
+                    kat.update(db)
+                    messagebox.showinfo("Sukses", "Data berhasil diperbarui!")
+                else:
+                    # Mode CREATE
+                    kat = Kategori(nama, kode, desc)
+                    kat.create(db)
+                    messagebox.showinfo("Sukses", "Data berhasil ditambahkan!")
+                
+                window.destroy()
+                self.refresh_kategori_table()
+
+            except Exception as e:
+                messagebox.showerror("Error", f"Gagal menyimpan: {e}")
+
+        ctk.CTkButton(window, text="SIMPAN DATA", fg_color="#27AE60", width=360, command=save_data).pack(pady=10)
+
+    def delete_kategori(self, data):
+        confirm = messagebox.askyesno("Konfirmasi", f"Yakin ingin menghapus kategori '{data['nama_kategori']}'?")
+        if confirm:
+            try:
+                kat = Kategori(data['nama_kategori'], data['kode_prefix'], id=data['id'])
+                kat.delete(db)
+                self.refresh_kategori_table()
+                messagebox.showinfo("Info", "Data berhasil dihapus")
+            except Exception as e:
+                messagebox.showerror("Error", f"Gagal menghapus: {e}")
 
     def show_users_content(self, parent_frame):
         ctk.CTkLabel(parent_frame, text="Halaman Users (On Progress)", font=("Arial", 20)).pack(pady=50)
@@ -441,7 +590,7 @@ class App(ctk.CTk):
     def show_products_content(self, parent_frame):
         ctk.CTkLabel(parent_frame, text="Halaman Barang (On Progress)", font=("Arial", 20)).pack(pady=50)
 
-    def show_settings_content(self, parent_frame):
+    def show_peminjaman_content(self, parent_frame):
         ctk.CTkLabel(parent_frame, text="Halaman Peminjaman (On Progress)", font=("Arial", 20)).pack(pady=50)
 
     def logout(self):
