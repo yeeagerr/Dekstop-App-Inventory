@@ -233,7 +233,7 @@ class App(ctk.CTk):
 
         try:
             user = User(username=username, password=password, fullname=fullname, email=email)
-            result = user.register(db)
+            result = user.create(db)
             if result:
                 self.status_label_register.configure(text="Registrasi berhasil!", text_color="green")
                 self.after(2000, self.show_login)
@@ -487,6 +487,7 @@ class App(ctk.CTk):
             return
 
         weights = [1, 3, 2, 4, 2]
+        counter = 0
 
         for idx, item in enumerate(data_kategori):
             # Warna zebra striping
@@ -495,8 +496,9 @@ class App(ctk.CTk):
             row = ctk.CTkFrame(self.scroll_kategori, fg_color=bg_color, corner_radius=5)
             row.pack(fill="x", pady=2)
 
+            counter += 1
             # Render Kolom Data
-            values = [item['id'], item['nama_kategori'], item['kode_prefix'], item['deskripsi']]
+            values = [counter, item['nama_kategori'], item['kode_prefix'], item['deskripsi']]
             
             for i, val in enumerate(values):
                 row.columnconfigure(i, weight=weights[i])
@@ -585,7 +587,160 @@ class App(ctk.CTk):
                 messagebox.showerror("Error", f"Gagal menghapus: {e}")
 
     def show_users_content(self, parent_frame):
-        ctk.CTkLabel(parent_frame, text="Halaman Users (On Progress)", font=("Arial", 20)).pack(pady=50)
+        top_frame = ctk.CTkFrame(parent_frame, fg_color="transparent")
+        top_frame.pack(fill="x", pady=(0, 20))
+
+        ctk.CTkLabel(
+            top_frame, 
+            text="Daftar User", 
+            font=("Arial", 20, "bold"),
+            text_color="#2C3E50"
+        ).pack(side="left")
+
+        btn_add = ctk.CTkButton(
+            top_frame,
+            text="+ Tambah User",
+            fg_color="#27AE60",
+            hover_color="#2ECC71",
+            command=lambda: self.open_user_form()
+        )
+        btn_add.pack(side="right")
+
+        header_frame = ctk.CTkFrame(parent_frame, fg_color="#34495E", height=40)
+        header_frame.pack(fill="x")
+        
+        headers = ["ID", "Username", "Fullname", "Email", "Aksi"]
+        weights = [1, 2, 3, 3, 2]
+
+        for i, h in enumerate(headers):
+            header_frame.columnconfigure(i, weight=weights[i])
+            ctk.CTkLabel(header_frame, text=h, text_color="white", font=("Arial", 12, "bold")).grid(row=0, column=i, pady=10, sticky="ew")
+
+        self.scroll_user = ctk.CTkScrollableFrame(parent_frame, fg_color="transparent")
+        self.scroll_user.pack(fill="both", expand=True, pady=5)
+        
+        self.refresh_user_table()
+
+    def refresh_user_table(self):
+        for widget in self.scroll_user.winfo_children():
+            widget.destroy()
+
+        data_user = User.get_all(db)
+
+        if not data_user:
+            ctk.CTkLabel(self.scroll_user, text="Belum ada user.", text_color="gray").pack(pady=20)
+            return
+
+        weights = [1, 2, 3, 3, 2]
+        counter = 0;
+        for idx, item in enumerate(data_user):
+            bg_color = "white" if idx % 2 == 0 else "#ECF0F1"
+            
+            row = ctk.CTkFrame(self.scroll_user, fg_color=bg_color, corner_radius=5)
+            row.pack(fill="x", pady=2)
+
+            counter += 1
+            values = [
+                counter,
+                item['username'], 
+                item['fullname'], 
+                item['email']
+            ]
+            
+            for i, val in enumerate(values):
+                row.columnconfigure(i, weight=weights[i])
+                ctk.CTkLabel(row, text=str(val), text_color="#2C3E50").grid(row=0, column=i, pady=10)
+
+            row.columnconfigure(4, weight=weights[4])
+            action_frame = ctk.CTkFrame(row, fg_color="transparent")
+            action_frame.grid(row=0, column=4)
+
+            btn_edit = ctk.CTkButton(
+                action_frame, text="Edit", width=50,
+                fg_color="#F39C12",
+                font=("Arial", 11), height=24,
+                command=lambda x=item: self.open_user_form(x)
+            )
+            btn_edit.pack(side="left", padx=2)
+
+            btn_del = ctk.CTkButton(
+                action_frame, text="Hapus", width=50,
+                fg_color="#C0392B",
+                font=("Arial", 11), height=24,
+                command=lambda x=item: self.delete_user(x)
+            )
+            btn_del.pack(side="left", padx=2)
+
+    def open_user_form(self, data=None):
+        window = ctk.CTkToplevel(self)
+        window.title("Form User")
+        window.geometry("400x450")
+
+        title_text = "Edit User" if data else "Tambah User Baru"
+        ctk.CTkLabel(window, text=title_text, font=("Arial", 18, "bold")).pack(pady=20)
+
+        ctk.CTkLabel(window, text="Username:").pack(anchor="w", padx=20)
+        entry_username = ctk.CTkEntry(window, width=360)
+        entry_username.pack(padx=20, pady=(0, 10))
+
+        ctk.CTkLabel(window, text="Password:").pack(anchor="w", padx=20)
+        entry_password = ctk.CTkEntry(window, width=360, show="*")
+        entry_password.pack(padx=20, pady=(0, 10))
+
+        ctk.CTkLabel(window, text="Fullname:").pack(anchor="w", padx=20)
+        entry_fullname = ctk.CTkEntry(window, width=360)
+        entry_fullname.pack(padx=20, pady=(0, 10))
+
+        ctk.CTkLabel(window, text="Email:").pack(anchor="w", padx=20)
+        entry_email = ctk.CTkEntry(window, width=360)
+        entry_email.pack(padx=20, pady=(0, 20))
+
+        if data:
+            entry_username.insert(0, data['username'])
+            entry_fullname.insert(0, data['fullname'])
+            entry_email.insert(0, data['email'])
+
+        def save_data():
+            username = entry_username.get()
+            password = entry_password.get()
+            fullname = entry_fullname.get()
+            email = entry_email.get()
+
+            if not username or not email:
+                messagebox.showwarning("Peringatan", "Username dan Email wajib diisi!")
+                return
+
+            try:
+                if data:
+                    user = User(username, password, fullname, email, id=data['id'])
+                    status, msg = user.update(db)
+                else:
+                    user = User(username, password, fullname, email)
+                    status, msg = user.create(db)
+
+                if status:
+                    messagebox.showinfo("Sukses", msg)
+                    window.destroy()
+                    self.refresh_user_table()
+                else:
+                    messagebox.showerror("Error", msg)
+
+            except Exception as e:
+                messagebox.showerror("Error", f"Gagal menyimpan: {e}")
+
+        ctk.CTkButton(window, text="SIMPAN USER", fg_color="#27AE60", width=360, command=save_data).pack(pady=10)
+
+    def delete_user(self, data):
+        confirm = messagebox.askyesno("Konfirmasi", f"Yakin ingin menghapus user '{data['username']}'?")
+        if confirm:
+            try:
+                user = User(data['username'], None, data['fullname'], data['email'], id=data['id'])
+                user.delete(db)
+                self.refresh_user_table()
+                messagebox.showinfo("Info", "User berhasil dihapus")
+            except Exception as e:
+                messagebox.showerror("Error", f"Gagal menghapus: {e}")
+
 
     def show_products_content(self, parent_frame):
         ctk.CTkLabel(parent_frame, text="Halaman Barang (On Progress)", font=("Arial", 20)).pack(pady=50)

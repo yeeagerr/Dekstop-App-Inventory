@@ -7,7 +7,6 @@ class Kategori:
         self.kode_prefix = kode_prefix
         self.deskripsi = deskripsi
 
-    @staticmethod
     def get_all(db):
         query = "SELECT * FROM kategori ORDER BY id DESC"
         return db.fetch_all(query)
