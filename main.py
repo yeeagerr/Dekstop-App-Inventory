@@ -13,6 +13,7 @@ from models.user import User
 from models.barang import Barang
 from models.peminjaman import Peminjaman
 from models.peminjaman_detail import PeminjamanDetail
+from models.log_barang import LogBarang
 from auth import Auth
 from models.dashboard import Dashboard
 
@@ -276,6 +277,7 @@ class App(ctk.CTk):
             ("Users"      , "Users"),
             ("Barang"     , "Barang"),
             ("Peminjaman" , "Peminjaman"),
+            ("Log History" , "History"),
         ]
         
         self.sidebar_buttons = {}
@@ -320,7 +322,7 @@ class App(ctk.CTk):
         titles = {
             "dashboard": "Dashboard Utama", "Kategori": "Kategori Barang",
             "Users": "Manajemen Pengguna", "Barang": "Manajemen Produk",
-            "Peminjaman": "Data Peminjaman"
+            "Peminjaman": "Data Peminjaman", "History" : "Log Barang"
         }
         
         ctk.CTkLabel(
@@ -330,7 +332,7 @@ class App(ctk.CTk):
         # Frame Konten Dinamis
         content_frame = ctk.CTkFrame(self.content_area, fg_color="transparent")
         content_frame.pack(fill="both", expand=True, padx=20, pady=10)
-        
+        print("CONTENT TYE ", content_type)
         if content_type == "dashboard":
             self.show_dashboard_main(content_frame)
         elif content_type == "Kategori":
@@ -341,79 +343,138 @@ class App(ctk.CTk):
             self.show_products_content(content_frame)
         elif content_type == "Peminjaman":    
             self.show_peminjaman_content(content_frame)
+        elif content_type == "History":    
+            self.show_log_content(content_frame)
+
 
     def show_dashboard_main(self, parent_frame):
-        """Tampilan Dashboard Lengkap dengan Data Real"""
+        """Tampilan Dashboard Mirip Desain UI"""
         
+        # --- Konfigurasi Warna (Sesuai Gambar) ---
+        COLOR_BG_STATS_CONTAINER = "#9090E8"  # Ungu Muda (Background kotak besar)
+        COLOR_CARD_BG = "#2A2A72"             # Biru Tua (Kartu statistik)
+        COLOR_TEXT_WHITE = "#FFFFFF"
+        COLOR_HEADER_TABLE = "#E0E0E0"        # Abu-abu header tabel
+        COLOR_STATUS_GREEN = "#2ECC71"        # Hijau tombol status
+        COLOR_DIVIDER = "#CCCCCC"             # Warna garis pemisah tabel
+
         dash_model = Dashboard(db)
         stats = dash_model.get_stats()
         recent_loans = dash_model.get_recent_loans()
 
-        # 1. Welcome Section
-        welcome_frame = ctk.CTkFrame(parent_frame, fg_color="transparent")
-        welcome_frame.pack(fill="x", pady=(0, 15))
-        
-        # Gunakan getattr untuk menghindari error jika fullname kosong
-        full_name = getattr(self.current_user, 'fullname', 'Admin')
-        ctk.CTkLabel(
-            welcome_frame, text=f"Halo, {full_name} 👋", 
-            font=("Arial", 24, "bold"), text_color="#2C3E50"
-        ).pack(side="left")
+        # =========================================
+        # 1. HEADER SECTION (Home & Inventory)
+        # =========================================
+        header_frame = ctk.CTkFrame(parent_frame, fg_color="transparent")
+        header_frame.pack(fill="x", pady=(0, 20))
+
+        # Kiri: Home & Nama User
+        left_header = ctk.CTkFrame(header_frame, fg_color="transparent")
+        left_header.pack(side="left")
 
         ctk.CTkLabel(
-            welcome_frame, text=datetime.now().strftime("%A, %d %B %Y"),
-            font=("Arial", 14), text_color="#7F8C8D"
-        ).pack(side="right", pady=5)
+            left_header, text="Home", 
+            font=("Arial", 28, "bold"), text_color="black"
+        ).pack(anchor="w", pady=(0, 0))
 
-        # 2. Statistics Cards
-        stats_frame = ctk.CTkFrame(parent_frame, fg_color="transparent")
-        stats_frame.pack(fill="x", pady=(0, 20))
-        
+
+        # Kanan: INVENTORY
+        ctk.CTkLabel(
+            header_frame, text="INVENTORY", 
+            font=("Arial", 24, "bold"), text_color="black"
+        ).pack(side="right", anchor="center")
+
+        # =========================================
+        # 2. STATISTICS SECTION (Blue Box)
+        # =========================================
+        # Wadah Besar Ungu Muda
+        stats_container = ctk.CTkFrame(parent_frame, fg_color=COLOR_BG_STATS_CONTAINER, corner_radius=20)
+        stats_container.pack(fill="x", pady=(0, 30), ipady=15) # ipady untuk padding vertikal dalam
+
         stats_config = [
-            {"title": "Total Barang", "val": stats['products'], "color": "#27AE60"},
-            {"title": "Sedang Dipinjam", "val": stats['active_loans'], "color": "#F39C12"},
-            {"title": "Barang Rusak", "val": stats['damaged_items'], "color": "#C0392B"},
-            {"title": "Total User", "val": stats['users'], "color": "#2980B9"} 
+            {"title": "Total Barang", "val": stats['products']},
+            {"title": "Sedang Dipinjam", "val": stats['active_loans']},
+            {"title": "Barang Rusak", "val": stats['damaged_items']},
+            {"title": "Total User", "val": stats['users']} 
         ]
 
+        # Grid 4 Kolom di dalam wadah ungu
+        stats_container.columnconfigure((0, 1, 2, 3), weight=1)
+
         for i, item in enumerate(stats_config):
-            card = ctk.CTkFrame(stats_frame, fg_color="white", corner_radius=12)
-            card.grid(row=0, column=i, padx=10, sticky="ew")
-            stats_frame.columnconfigure(i, weight=1)
-            
-            ctk.CTkLabel(card, text=item['title'], font=("Arial", 12), text_color="#7F8C8D").pack(pady=(15,0), padx=15, anchor="w")
-            ctk.CTkLabel(card, text=str(item['val']), font=("Arial", 28, "bold"), text_color=item['color']).pack(pady=(5,15), padx=15, anchor="w")
-            ctk.CTkFrame(card, height=4, fg_color=item['color'], corner_radius=0).pack(fill="x", side="bottom")
+            # Kartu Biru Tua
+            card = ctk.CTkFrame(stats_container, fg_color=COLOR_CARD_BG, corner_radius=15, width=150, height=120)
+            card.grid(row=0, column=i, padx=10, pady=10)
+            card.pack_propagate(False) # Agar ukuran frame tetap, tidak menyusut mengikuti teks
 
-        # 3. Tabel Peminjaman Terbaru
-        ctk.CTkLabel(
-            parent_frame, text="Riwayat Peminjaman Terbaru", 
-            font=("Arial", 18, "bold"), text_color="#34495E"
-        ).pack(anchor="w", pady=(10, 10))
+            # Angka Besar di Tengah
+            ctk.CTkLabel(
+                card, text=str(item['val']), 
+                font=("Arial", 48, "bold"), text_color=COLOR_TEXT_WHITE
+            ).place(relx=0.5, rely=0.4, anchor="center")
 
-        table_frame = ctk.CTkScrollableFrame(parent_frame, fg_color="white", corner_radius=10, height=300)
-        table_frame.pack(fill="both", expand=True)
+            # Judul Kecil di Bawah
+            ctk.CTkLabel(
+                card, text=item['title'], 
+                font=("Arial", 12), text_color="#D1D1D1"
+            ).place(relx=0.5, rely=0.8, anchor="center")
 
-        headers = ["ID", "Peminjam", "Tanggal Pinjam", "Status", "Keterangan"]
-        header_frame = ctk.CTkFrame(table_frame, fg_color="#F5F6FA", height=40, corner_radius=5)
-        header_frame.pack(fill="x", pady=2)
+        # =========================================
+        # 3. TABEL PEMINJAMAN
+        # =========================================
         
-        column_weights = [1, 3, 2, 2, 3] 
+        # Container Tabel
+        table_outer_frame = ctk.CTkFrame(parent_frame, fg_color="transparent")
+        table_outer_frame.pack(fill="both", expand=True)
 
-        for i, header in enumerate(headers):
-            header_frame.columnconfigure(i, weight=column_weights[i])
-            ctk.CTkLabel(header_frame, text=header, font=("Arial", 12, "bold"), text_color="#2C3E50").grid(row=0, column=i, padx=5, pady=10, sticky="ew")
+        # Header Tabel (Background Abu-abu)
+        headers = ["ID", "Peminjam", "Tanggal Pinjam", "Status", "Keterangan"]
+        header_frame = ctk.CTkFrame(table_outer_frame, fg_color=COLOR_HEADER_TABLE, height=45, corner_radius=5)
+        header_frame.pack(fill="x", pady=(0, 5))
+
+        # Konfigurasi Grid Column Weights
+        # Kita tambah kolom kecil (0.1) di antara data untuk garis pemisah visual
+        column_weights = [1, 1, 3, 1, 3, 1, 2, 1, 3] 
+        
+        # Fungsi helper untuk separator vertikal
+        def create_separator(parent, col_idx):
+            sep = ctk.CTkFrame(parent, fg_color=COLOR_DIVIDER, width=2, height=20)
+            sep.grid(row=0, column=col_idx, pady=5, sticky="ns")
+
+        # Render Header Text
+        col_idx = 0
+        for h in headers:
+            header_frame.columnconfigure(col_idx, weight=column_weights[col_idx])
+            ctk.CTkLabel(
+                header_frame, text=h, 
+                font=("Arial", 13, "bold"), text_color="black"
+            ).grid(row=0, column=col_idx, pady=10, sticky="ew")
+            
+            # Tambah separator (kecuali setelah kolom terakhir)
+            if h != headers[-1]:
+                col_idx += 1
+                header_frame.columnconfigure(col_idx, weight=0) # Separator tidak butuh weight besar
+                # Di header biasanya tidak ada garis vertikal tegas, tapi opsional jika mau ditambah
+                col_idx += 1
+            else:
+                col_idx += 1
+
+        # Scrollable Content
+        scroll_frame = ctk.CTkScrollableFrame(table_outer_frame, fg_color="white", corner_radius=0, height=300)
+        scroll_frame.pack(fill="both", expand=True)
 
         if not recent_loans:
-            ctk.CTkLabel(table_frame, text="Belum ada data peminjaman", text_color="gray").pack(pady=20)
+            ctk.CTkLabel(scroll_frame, text="Belum ada data", text_color="gray").pack(pady=20)
         else:
             for idx, loan in enumerate(recent_loans):
-                row_color = "white" if idx % 2 == 0 else "#FAFAFA"
-                row_frame = ctk.CTkFrame(table_frame, fg_color=row_color, corner_radius=5)
-                row_frame.pack(fill="x", pady=1)
+                row_frame = ctk.CTkFrame(scroll_frame, fg_color="white")
+                row_frame.pack(fill="x", pady=2)
                 
-                for i in range(len(headers)):
-                    row_frame.columnconfigure(i, weight=column_weights[i])
+                # Setup grid yang sama persis dengan header
+                c_idx = 0
+                for w in column_weights:
+                    row_frame.columnconfigure(c_idx, weight=w)
+                    c_idx += 1
 
                 l_id = loan['id']
                 l_name = loan['nama_peminjam']
@@ -421,20 +482,38 @@ class App(ctk.CTk):
                 l_status = loan['status']
                 l_ket = loan['keterangan'] if loan['keterangan'] else "-"
 
-                status_color = "#27AE60"
-                if "DIPINJAM" in l_status.upper(): status_color = "#E67E22"
-                elif "TELAT" in l_status.upper() or "RUSAK" in l_status.upper(): status_color = "#C0392B"
+                # Mapping Warna Status
+                status_bg = COLOR_STATUS_GREEN
+                if "DIPINJAM" in l_status.upper(): status_bg = "#E67E22" # Orange
+                elif "RUSAK" in l_status.upper(): status_bg = "#C0392B" # Merah
 
-                ctk.CTkLabel(row_frame, text=l_id, text_color="#7F8C8D").grid(row=0, column=0, pady=10)
-                ctk.CTkLabel(row_frame, text=l_name, text_color="#2C3E50", font=("Arial", 12, "bold")).grid(row=0, column=1, pady=10)
-                ctk.CTkLabel(row_frame, text=l_date, text_color="#2C3E50").grid(row=0, column=2, pady=10)
-                
-                ctk.CTkButton(
-                    row_frame, text=l_status, fg_color=status_color, hover=False, 
-                    height=24, font=("Arial", 11, "bold"), width=80
-                ).grid(row=0, column=3, pady=5)
-                
-                ctk.CTkLabel(row_frame, text=l_ket, text_color="#7F8C8D").grid(row=0, column=4, pady=10)
+                # 1. ID
+                ctk.CTkLabel(row_frame, text=str(l_id), text_color="black", font=("Arial", 13, "bold")).grid(row=0, column=0, pady=10)
+                create_separator(row_frame, 1)
+
+                # 2. Peminjam
+                ctk.CTkLabel(row_frame, text=l_name, text_color="black").grid(row=0, column=2, pady=10)
+                create_separator(row_frame, 3)
+
+                # 3. Tanggal
+                ctk.CTkLabel(row_frame, text=l_date, text_color="black").grid(row=0, column=4, pady=10)
+                create_separator(row_frame, 5)
+
+                # 4. Status (Bentuk Pill / Rounded)
+                status_btn = ctk.CTkButton(
+                    row_frame, text=l_status, 
+                    fg_color=status_bg, 
+                    hover=False,
+                    height=25, 
+                    width=80,
+                    corner_radius=20, # Membuatnya bulat lonjong
+                    font=("Arial", 11, "bold")
+                )
+                status_btn.grid(row=0, column=6, pady=5)
+                create_separator(row_frame, 7)
+
+                # 5. Keterangan
+                ctk.CTkLabel(row_frame, text=l_ket, text_color="gray").grid(row=0, column=8, pady=10)
 
     # --- PLACEHOLDER FUNCTIONS ---
     # ---------------------------------------------------------
@@ -869,14 +948,18 @@ class App(ctk.CTk):
         ctk.CTkLabel(window, text="Status:").pack(anchor="w", padx=20)
         entry_status = ctk.CTkComboBox(window, width=380, values=list(['TERSEDIA', 'DIPINJAM', 'RUSAK', 'HILANG', 'NONAKTIF']))
         entry_status.pack(padx=20, pady=(0,20))
-
         if data:
             cb_kategori.set(data['nama_kategori'])
+            
             entry_kode.insert(0, data['kode_barang'])
             entry_nama.insert(0, data['nama_barang'])
+            
+            entry_desc.delete("1.0", "end")
             entry_desc.insert("1.0", data['deskripsi'])
+            
             entry_kondisi.insert(0, data['kondisi'])
-            entry_status.insert(0, data['status'])
+            
+            entry_status.set(data['status'])
 
         def save_data():
             kategori_id = kategori_dict.get(cb_kategori.get())
@@ -1506,6 +1589,86 @@ class App(ctk.CTk):
                     messagebox.showerror("Error", msg)
             except Exception as e:
                 messagebox.showerror("Error", f"Gagal menghapus: {e}")
+
+    def show_log_content(self, parent_frame):
+        """Menampilkan halaman log barang"""
+
+        # Header atas
+        top_frame = ctk.CTkFrame(parent_frame, fg_color="transparent")
+        top_frame.pack(fill="x", pady=(0, 20))
+
+        ctk.CTkLabel(
+            top_frame, 
+            text="History Log Barang", 
+            font=("Arial", 20, "bold"),
+            text_color="#2C3E50"
+        ).pack(side="left")
+
+        # Tidak ada tombol tambah karena log bersifat otomatis
+        # ===============================================
+
+        # Header tabel
+        header_frame = ctk.CTkFrame(parent_frame, fg_color="#34495E", height=40)
+        header_frame.pack(fill="x")
+
+        headers = ["No", "Tanggal", "Aksi", "Barang", "Kondisi", "Keterangan"]
+        weights = [1, 2, 2, 3, 2, 4]
+
+        for i, h in enumerate(headers):
+            header_frame.columnconfigure(i, weight=weights[i])
+            ctk.CTkLabel(
+                header_frame, 
+                text=h, 
+                text_color="white", 
+                font=("Arial", 12, "bold")
+            ).grid(row=0, column=i, pady=10, sticky="ew")
+
+        # Scrollable Frame
+        self.scroll_log = ctk.CTkScrollableFrame(parent_frame, fg_color="transparent")
+        self.scroll_log.pack(fill="both", expand=True, pady=5)
+
+        self.refresh_log_table()
+
+    def refresh_log_table(self):
+        # Bersihkan isi tabel
+        for widget in self.scroll_log.winfo_children():
+            widget.destroy()
+
+        logs = LogBarang.get_all(db)
+
+        if not logs:
+            ctk.CTkLabel(
+                self.scroll_log,
+                text="Belum ada data log.",
+                font=("Arial", 14),
+                text_color="#7F8C8D"
+            ).pack(pady=20)
+            return
+
+        for i, log in enumerate(logs, start=1):
+            row = ctk.CTkFrame(self.scroll_log, fg_color="white")
+            row.pack(fill="x", pady=3)
+            print("LOGS = == ", log)
+
+            values = [
+                i,
+                log["tanggal"],
+                log["aksi"],
+                log["nama_barang"],
+                log["kondisi"],
+                log["keterangan"]
+            ]
+
+            for col, val in enumerate(values):
+                ctk.CTkLabel(
+                    row,
+                    text=str(val),
+                    anchor="w",
+                    font=("Arial", 12),
+                    text_color="#2C3E50"
+                ).grid(row=0, column=col, padx=10, pady=6, sticky="ew")
+
+                row.columnconfigure(col, weight=1)
 
     def logout(self):
         self.current_user = None

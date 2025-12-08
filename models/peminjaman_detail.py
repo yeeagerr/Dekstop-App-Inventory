@@ -1,4 +1,5 @@
 from datetime import datetime
+from models.log_barang import LogBarang
 
 class PeminjamanDetail:
     def __init__(self, id=None, peminjaman_id=None, barang_id=None, status_pengembalian=None,
@@ -12,7 +13,6 @@ class PeminjamanDetail:
         self.tanggal_kembali = tanggal_kembali
 
     def validate(self):
-        """Validasi data detail peminjaman"""
         errors = []
         
         if not self.peminjaman_id:
@@ -28,7 +28,6 @@ class PeminjamanDetail:
         return errors
 
     def validate_barang_tersedia(self, db):
-        """Validasi apakah barang tersedia untuk dipinjam"""
         query = "SELECT id, nama_barang, status FROM barang WHERE id = %s"
         barang = db.fetch_one(query, (self.barang_id,))
         
@@ -41,18 +40,16 @@ class PeminjamanDetail:
         return True, barang
 
     def create(self, db):
-        """Insert detail peminjaman baru"""
         errors = self.validate()
         if errors:
             return False, "\n".join(errors)
         
-        # Validasi barang tersedia
         ok, result = self.validate_barang_tersedia(db)
         if not ok:
             return False, result
         
         try:
-            # Cek apakah barang sudah ada di peminjaman yang sama
+            # Cek apakah barang sudah ada dalam peminjaman yang sama
             query_check = """SELECT id FROM peminjaman_detail 
                             WHERE peminjaman_id = %s AND barang_id = %s"""
             existing = db.fetch_one(query_check, (self.peminjaman_id, self.barang_id))
@@ -72,21 +69,29 @@ class PeminjamanDetail:
             cursor = db.run(query, params, commit=True)
             self.id = cursor.lastrowid
             
-            # Update status barang menjadi DIPINJAM
+            # Update barang menjadi DIPINJAM
             query_update = "UPDATE barang SET status = 'DIPINJAM' WHERE id = %s"
             db.run(query_update, (self.barang_id,), commit=True)
-            
+
+            # 📌 **AUTO LOG – PINJAM**
+            log = LogBarang(
+                barang_id=self.barang_id,
+                aksi="PINJAM",
+                kondisi=self.kondisi_saat_pinjam,
+                keterangan=f"Barang dipinjam melalui peminjaman ID {self.peminjaman_id}"
+            )
+            log.create(db)
+
             return True, "Barang berhasil ditambahkan ke peminjaman!"
         except Exception as e:
             return False, f"Gagal menambah detail: {str(e)}"
 
     def update(self, db):
-        """Update detail peminjaman (untuk pengembalian)"""
         if not self.id:
             return False, "ID detail tidak valid!"
         
         try:
-            # Ambil data detail yang ada
+            # Ambil data lama
             query_get = """SELECT pd.*, b.id as barang_id 
                           FROM peminjaman_detail pd 
                           JOIN barang b ON pd.barang_id = b.id 
@@ -96,6 +101,7 @@ class PeminjamanDetail:
             if not existing:
                 return False, "Detail peminjaman tidak ditemukan!"
             
+            # Update data detail
             query = """UPDATE peminjaman_detail SET 
                        status_pengembalian=%s, kondisi_saat_kembali=%s, tanggal_kembali=%s 
                        WHERE id=%s"""
@@ -107,7 +113,7 @@ class PeminjamanDetail:
             )
             db.run(query, params, commit=True)
             
-            # Update status barang berdasarkan status pengembalian
+            # Tentukan status barang
             if self.status_pengembalian == 'KEMBALI':
                 new_status = 'TERSEDIA'
             elif self.status_pengembalian == 'RUSAK':
@@ -117,10 +123,27 @@ class PeminjamanDetail:
             else:
                 new_status = 'DIPINJAM'
             
+            # Update status barang
             query_update_barang = "UPDATE barang SET status = %s WHERE id = %s"
             db.run(query_update_barang, (new_status, existing['barang_id']), commit=True)
-            
+
+            # 📌 **AUTO LOG**
+            aksi_map = {
+                'KEMBALI': 'KEMBALI',
+                'RUSAK': 'RUSAK',
+                'HILANG': 'HILANG'
+            }
+
+            log = LogBarang(
+                barang_id=existing['barang_id'],
+                aksi=aksi_map.get(self.status_pengembalian, 'UBAH'),
+                kondisi=self.kondisi_saat_kembali,
+                keterangan=f"Status barang berubah menjadi {self.status_pengembalian}"
+            )
+            log.create(db)
+
             return True, "Detail peminjaman berhasil diperbarui!"
+        
         except Exception as e:
             return False, f"Gagal memperbarui detail: {str(e)}"
 

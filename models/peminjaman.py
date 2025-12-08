@@ -160,7 +160,6 @@ class Peminjaman:
         if current['status'] != 'DIPINJAM':
             return False, "Hanya peminjaman dengan status DIPINJAM yang bisa diselesaikan!"
         
-        # Cek apakah semua barang sudah dikembalikan
         query_check = """SELECT COUNT(*) as count FROM peminjaman_detail 
                         WHERE peminjaman_id = %s AND status_pengembalian = 'DIPINJAM'"""
         result = db.fetch_one(query_check, (id,))
@@ -190,38 +189,38 @@ class Peminjaman:
         except Exception as e:
             return False, f"Gagal mengubah status: {str(e)}"
 
-    def batalkan(db, id):
-        """Batalkan peminjaman (bisa dari DIPROSES atau DIPINJAM)"""
-        current = Peminjaman.get_by_id(db, id)
-        if not current:
-            return False, "Peminjaman tidak ditemukan!"
+    # def batalkan(db, id):
+    #     """Batalkan peminjaman (bisa dari DIPROSES atau DIPINJAM)"""
+    #     current = Peminjaman.get_by_id(db, id)
+    #     if not current:
+    #         return False, "Peminjaman tidak ditemukan!"
         
-        if current['status'] in Peminjaman.FINAL_STATUS:
-            return False, f"Peminjaman dengan status '{current['status']}' tidak dapat dibatalkan!"
+    #     if current['status'] in Peminjaman.FINAL_STATUS:
+    #         return False, f"Peminjaman dengan status '{current['status']}' tidak dapat dibatalkan!"
         
-        try:
-            # Kembalikan status semua barang yang masih dipinjam
-            query_get = """SELECT barang_id FROM peminjaman_detail 
-                          WHERE peminjaman_id = %s AND status_pengembalian = 'DIPINJAM'"""
-            details = db.fetch_all(query_get, (id,))
+    #     try:
+    #         # Kembalikan status semua barang yang masih dipinjam
+    #         query_get = """SELECT barang_id FROM peminjaman_detail 
+    #                       WHERE peminjaman_id = %s AND status_pengembalian = 'DIPINJAM'"""
+    #         details = db.fetch_all(query_get, (id,))
             
-            for detail in details:
-                query_update = "UPDATE barang SET status = 'TERSEDIA' WHERE id = %s"
-                db.run(query_update, (detail['barang_id'],), commit=True)
+    #         for detail in details:
+    #             query_update = "UPDATE barang SET status = 'TERSEDIA' WHERE id = %s"
+    #             db.run(query_update, (detail['barang_id'],), commit=True)
             
-            # Update status detail menjadi KEMBALI
-            query_detail = """UPDATE peminjaman_detail SET status_pengembalian = 'KEMBALI', 
-                             tanggal_kembali = CURDATE() 
-                             WHERE peminjaman_id = %s AND status_pengembalian = 'DIPINJAM'"""
-            db.run(query_detail, (id,), commit=True)
+    #         # Update status detail menjadi KEMBALI
+    #         query_detail = """UPDATE peminjaman_detail SET status_pengembalian = 'KEMBALI', 
+    #                          tanggal_kembali = CURDATE() 
+    #                          WHERE peminjaman_id = %s AND status_pengembalian = 'DIPINJAM'"""
+    #         db.run(query_detail, (id,), commit=True)
             
-            # Update status peminjaman
-            query = "UPDATE peminjaman SET status = 'DIBATALKAN' WHERE id = %s"
-            db.run(query, (id,), commit=True)
+    #         # Update status peminjaman
+    #         query = "UPDATE peminjaman SET status = 'DIBATALKAN' WHERE id = %s"
+    #         db.run(query, (id,), commit=True)
             
-            return True, "Peminjaman berhasil dibatalkan!"
-        except Exception as e:
-            return False, f"Gagal membatalkan: {str(e)}"
+    #         return True, "Peminjaman berhasil dibatalkan!"
+    #     except Exception as e:
+    #         return False, f"Gagal membatalkan: {str(e)}"
 
     def get_all(db):
         """Ambil semua data peminjaman"""
@@ -232,22 +231,17 @@ class Peminjaman:
                    ORDER BY p.id DESC"""
         return db.fetch_all(query)
 
-    def get_by_id(db, id):
-        """Ambil peminjaman berdasarkan ID"""
-        query = "SELECT * FROM peminjaman WHERE id = %s"
-        return db.fetch_one(query, (id,))
+    # def is_editable(status):
+    #     """Cek apakah peminjaman masih bisa diedit"""
+    #     return status not in Peminjaman.FINAL_STATUS
 
-    def is_editable(status):
-        """Cek apakah peminjaman masih bisa diedit"""
-        return status not in Peminjaman.FINAL_STATUS
-
-    def get_next_action(status):
-        """Dapatkan aksi selanjutnya berdasarkan status"""
-        if status == 'DIPROSES':
-            return [('DIPINJAM', 'Proses Pinjam', '#3498DB')]
-        elif status == 'DIPINJAM':
-            return [
-                ('SELESAI', 'Selesai', '#27AE60'),
-                ('TERLAMBAT', 'Terlambat', '#E74C3C')
-            ]
-        return []
+    # def get_next_action(status):
+    #     """Dapatkan aksi selanjutnya berdasarkan status"""
+    #     if status == 'DIPROSES':
+    #         return [('DIPINJAM', 'Proses Pinjam', '#3498DB')]
+    #     elif status == 'DIPINJAM':
+    #         return [
+    #             ('SELESAI', 'Selesai', '#27AE60'),
+    #             ('TERLAMBAT', 'Terlambat', '#E74C3C')
+    #         ]
+    #     return []
