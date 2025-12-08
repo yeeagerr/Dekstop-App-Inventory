@@ -11,6 +11,8 @@ from database import Database
 from models.kategori import Kategori
 from models.user import User
 from models.barang import Barang
+from models.peminjaman import Peminjaman
+from models.peminjaman_detail import PeminjamanDetail
 from auth import Auth
 from models.dashboard import Dashboard
 
@@ -235,7 +237,8 @@ class App(ctk.CTk):
         try:
             user = User(username=username, password=password, fullname=fullname, email=email)
             result = user.create(db)
-            if result:
+            print("DEBUG = = = = = ", result)
+            if result[0] == True:
                 self.status_label_register.configure(text="Registrasi berhasil!", text_color="green")
                 self.after(2000, self.show_login)
             else:
@@ -927,7 +930,582 @@ class App(ctk.CTk):
                 messagebox.showerror("Error", f"Gagal menghapus: {e}")
 
     def show_peminjaman_content(self, parent_frame):
-        ctk.CTkLabel(parent_frame, text="Halaman Peminjaman (On Progress)", font=("Arial", 20)).pack(pady=50)
+        """Menampilkan halaman peminjaman"""
+        # Header
+        top_frame = ctk.CTkFrame(parent_frame, fg_color="transparent")
+        top_frame.pack(fill="x", pady=(0, 20))
+
+        ctk.CTkLabel(
+            top_frame, 
+            text="Daftar Peminjaman", 
+            font=("Arial", 20, "bold"),
+            text_color="#2C3E50"
+        ).pack(side="left")
+
+        btn_add = ctk.CTkButton(
+            top_frame,
+            text="+ Tambah Peminjaman",
+            fg_color="#27AE60",
+            hover_color="#2ECC71",
+            command=lambda: self.open_peminjaman_form()
+        )
+        btn_add.pack(side="right")
+
+        # Header tabel
+        header_frame = ctk.CTkFrame(parent_frame, fg_color="#34495E", height=40)
+        header_frame.pack(fill="x")
+        
+        headers = ["No", "Nama Peminjam", "Tgl Pinjam", "Tgl Kembali", "Status", "Jml Barang", "Aksi"]
+        weights = [1, 3, 2, 2, 2, 1, 3]
+
+        for i, h in enumerate(headers):
+            header_frame.columnconfigure(i, weight=weights[i])
+            ctk.CTkLabel(
+                header_frame, 
+                text=h, 
+                text_color="white", 
+                font=("Arial", 12, "bold")
+            ).grid(row=0, column=i, pady=10, sticky="ew")
+
+        # Scrollable frame untuk data
+        self.scroll_peminjaman = ctk.CTkScrollableFrame(parent_frame, fg_color="transparent")
+        self.scroll_peminjaman.pack(fill="both", expand=True, pady=5)
+        
+        self.refresh_peminjaman_table()
+
+    def refresh_peminjaman_table(self):
+        """Refresh tabel peminjaman"""
+        for widget in self.scroll_peminjaman.winfo_children():
+            widget.destroy()
+
+        data_peminjaman = Peminjaman.get_all(db)
+
+        if not data_peminjaman:
+            ctk.CTkLabel(
+                self.scroll_peminjaman, 
+                text="Belum ada data peminjaman.", 
+                text_color="gray"
+            ).pack(pady=20)
+            return
+
+        weights = [1, 3, 2, 2, 2, 1, 3]
+        
+        for idx, item in enumerate(data_peminjaman):
+            bg_color = "white" if idx % 2 == 0 else "#ECF0F1"
+            
+            row = ctk.CTkFrame(self.scroll_peminjaman, fg_color=bg_color, corner_radius=5)
+            row.pack(fill="x", pady=2)
+
+            # Format tanggal
+            tgl_pinjam = item['tanggal_pinjam'].strftime("%d/%m/%Y") if item['tanggal_pinjam'] else "-"
+            tgl_kembali = item['tanggal_kembali'].strftime("%d/%m/%Y") if item['tanggal_kembali'] else "-"
+            
+            # Status dengan warna
+            status_colors = {
+                'DIPROSES': '#3498DB',
+                'DIPINJAM': '#F39C12',
+                'TERLAMBAT': '#E74C3C',
+                'SELESAI': '#27AE60',
+                'DIBATALKAN': '#95A5A6'
+            }
+
+            values = [
+                idx + 1,
+                item['nama_peminjam'],
+                tgl_pinjam,
+                tgl_kembali,
+                item['status'],
+                f"{item['belum_kembali']}/{item['jumlah_barang']}"
+            ]
+            
+            for i, val in enumerate(values):
+                row.columnconfigure(i, weight=weights[i])
+                
+                if i == 4:  # Status column
+                    status_label = ctk.CTkLabel(
+                        row, 
+                        text=str(val), 
+                        text_color="white",
+                        fg_color=status_colors.get(val, '#95A5A6'),
+                        corner_radius=5,
+                        width=80
+                    )
+                    status_label.grid(row=0, column=i, pady=10, padx=5)
+                else:
+                    ctk.CTkLabel(
+                        row, 
+                        text=str(val), 
+                        text_color="#2C3E50"
+                    ).grid(row=0, column=i, pady=10)
+
+            # Action buttons
+            row.columnconfigure(6, weight=weights[6])
+            action_frame = ctk.CTkFrame(row, fg_color="transparent")
+            action_frame.grid(row=0, column=6)
+
+            btn_detail = ctk.CTkButton(
+                action_frame, text="Detail", width=50,
+                fg_color="#3498DB",
+                font=("Arial", 11), height=24,
+                command=lambda x=item: self.show_peminjaman_detail(x)
+            )
+            btn_detail.pack(side="left", padx=2)
+
+            btn_edit = ctk.CTkButton(
+                action_frame, text="Edit", width=50,
+                fg_color="#F39C12",
+                font=("Arial", 11), height=24,
+                command=lambda x=item: self.open_peminjaman_form(x)
+            )
+            btn_edit.pack(side="left", padx=2)
+
+            btn_del = ctk.CTkButton(
+                action_frame, text="Hapus", width=50,
+                fg_color="#C0392B",
+                font=("Arial", 11), height=24,
+                command=lambda x=item: self.delete_peminjaman(x)
+            )
+            btn_del.pack(side="left", padx=2)
+
+    def open_peminjaman_form(self, data=None):
+        """Form tambah/edit peminjaman"""
+        window = ctk.CTkToplevel(self)
+        window.title("Form Peminjaman")
+        window.geometry("500x550")
+        window.grab_set()
+
+        ctk.CTkLabel(
+            window, 
+            text="Edit Peminjaman" if data else "Tambah Peminjaman", 
+            font=("Arial", 18, "bold")
+        ).pack(pady=20)
+
+        # Form fields
+        ctk.CTkLabel(window, text="Nama Peminjam: *").pack(anchor="w", padx=20)
+        entry_nama = ctk.CTkEntry(window, width=450)
+        entry_nama.pack(padx=20, pady=(0, 10))
+
+        ctk.CTkLabel(window, text="Tanggal Pinjam: * (YYYY-MM-DD)").pack(anchor="w", padx=20)
+        entry_tgl_pinjam = ctk.CTkEntry(window, width=450)
+        entry_tgl_pinjam.pack(padx=20, pady=(0, 10))
+
+        ctk.CTkLabel(window, text="Tanggal Kembali: (YYYY-MM-DD)").pack(anchor="w", padx=20)
+        entry_tgl_kembali = ctk.CTkEntry(window, width=450)
+        entry_tgl_kembali.pack(padx=20, pady=(0, 10))
+
+        ctk.CTkLabel(window, text="Status:").pack(anchor="w", padx=20)
+        cb_status = ctk.CTkComboBox(
+            window, 
+            width=450, 
+            values=['DIPROSES', 'DIPINJAM', 'TERLAMBAT', 'SELESAI', 'DIBATALKAN']
+        )
+        cb_status.pack(padx=20, pady=(0, 10))
+        cb_status.set('DIPROSES')
+
+        ctk.CTkLabel(window, text="Keterangan:").pack(anchor="w", padx=20)
+        entry_keterangan = ctk.CTkTextbox(window, width=450, height=100)
+        entry_keterangan.pack(padx=20, pady=(0, 20))
+
+        # Isi data jika edit
+        if data:
+            entry_nama.insert(0, data['nama_peminjam'])
+            if data['tanggal_pinjam']:
+                entry_tgl_pinjam.insert(0, data['tanggal_pinjam'].strftime("%Y-%m-%d"))
+            if data['tanggal_kembali']:
+                entry_tgl_kembali.insert(0, data['tanggal_kembali'].strftime("%Y-%m-%d"))
+            cb_status.set(data['status'])
+            if data['keterangan']:
+                entry_keterangan.insert("1.0", data['keterangan'])
+
+        def validate_date(date_str):
+            """Validasi format tanggal"""
+            if not date_str or date_str.strip() == "":
+                return None
+            try:
+                return datetime.strptime(date_str.strip(), "%Y-%m-%d").date()
+            except ValueError:
+                return False
+
+        def save_data():
+            nama = entry_nama.get().strip()
+            tgl_pinjam_str = entry_tgl_pinjam.get().strip()
+            tgl_kembali_str = entry_tgl_kembali.get().strip()
+            status = cb_status.get()
+            keterangan = entry_keterangan.get("1.0", "end-1c").strip()
+
+            # Validasi tanggal
+            tgl_pinjam = validate_date(tgl_pinjam_str)
+            if tgl_pinjam is False:
+                messagebox.showwarning("Peringatan", "Format tanggal pinjam tidak valid! Gunakan YYYY-MM-DD")
+                return
+            
+            tgl_kembali = validate_date(tgl_kembali_str)
+            if tgl_kembali is False:
+                messagebox.showwarning("Peringatan", "Format tanggal kembali tidak valid! Gunakan YYYY-MM-DD")
+                return
+
+            try:
+                if data:
+                    peminjaman = Peminjaman(
+                        id=data['id'],
+                        nama_peminjam=nama,
+                        tanggal_pinjam=tgl_pinjam,
+                        tanggal_kembali=tgl_kembali,
+                        status=status,
+                        keterangan=keterangan if keterangan else None
+                    )
+                    ok, msg = peminjaman.update(db)
+                else:
+                    peminjaman = Peminjaman(
+                        nama_peminjam=nama,
+                        tanggal_pinjam=tgl_pinjam,
+                        tanggal_kembali=tgl_kembali,
+                        status=status,
+                        keterangan=keterangan if keterangan else None
+                    )
+                    ok, msg = peminjaman.create(db)
+
+                if ok:
+                    messagebox.showinfo("Sukses", msg)
+                    window.destroy()
+                    self.refresh_peminjaman_table()
+                    
+                    # Jika baru tambah, langsung buka form detail
+                    if not data and peminjaman.id:
+                        self.show_peminjaman_detail({'id': peminjaman.id, 'nama_peminjam': nama})
+                else:
+                    messagebox.showerror("Error", msg)
+
+            except Exception as e:
+                messagebox.showerror("Error", f"Gagal menyimpan: {e}")
+
+        ctk.CTkButton(
+            window, 
+            text="SIMPAN", 
+            fg_color="#27AE60", 
+            width=450, 
+            command=save_data
+        ).pack(pady=10)
+
+    def delete_peminjaman(self, data):
+        """Hapus peminjaman"""
+        confirm = messagebox.askyesno(
+            "Konfirmasi", 
+            f"Yakin ingin menghapus peminjaman '{data['nama_peminjam']}'?\n\nSemua detail barang juga akan dihapus!"
+        )
+        if confirm:
+            try:
+                peminjaman = Peminjaman(id=data['id'])
+                ok, msg = peminjaman.delete(db)
+                if ok:
+                    self.refresh_peminjaman_table()
+                    messagebox.showinfo("Info", msg)
+                else:
+                    messagebox.showerror("Error", msg)
+            except Exception as e:
+                messagebox.showerror("Error", f"Gagal menghapus: {e}")
+
+    def show_peminjaman_detail(self, data):
+        """Tampilkan detail peminjaman (barang yang dipinjam)"""
+        window = ctk.CTkToplevel(self)
+        window.title(f"Detail Peminjaman - {data['nama_peminjam']}")
+        window.geometry("800x600")
+        window.grab_set()
+
+        self.current_peminjaman_id = data['id']
+        self.detail_window = window
+
+        # Header
+        header_frame = ctk.CTkFrame(window, fg_color="transparent")
+        header_frame.pack(fill="x", padx=20, pady=20)
+
+        ctk.CTkLabel(
+            header_frame, 
+            text=f"Detail Peminjaman: {data['nama_peminjam']}", 
+            font=("Arial", 18, "bold"),
+            text_color="#2C3E50"
+        ).pack(side="left")
+
+        btn_add_barang = ctk.CTkButton(
+            header_frame,
+            text="+ Tambah Barang",
+            fg_color="#27AE60",
+            hover_color="#2ECC71",
+            command=lambda: self.open_detail_form()
+        )
+        btn_add_barang.pack(side="right")
+
+        # Tabel header
+        table_header = ctk.CTkFrame(window, fg_color="#34495E", height=40)
+        table_header.pack(fill="x", padx=20)
+        
+        headers = ["No", "Kode Barang", "Nama Barang", "Kondisi Pinjam", "Status", "Aksi"]
+        weights = [1, 2, 3, 2, 2, 2]
+
+        for i, h in enumerate(headers):
+            table_header.columnconfigure(i, weight=weights[i])
+            ctk.CTkLabel(
+                table_header, 
+                text=h, 
+                text_color="white", 
+                font=("Arial", 12, "bold")
+            ).grid(row=0, column=i, pady=10, sticky="ew")
+
+        # Scrollable frame untuk detail
+        self.scroll_detail = ctk.CTkScrollableFrame(window, fg_color="transparent")
+        self.scroll_detail.pack(fill="both", expand=True, padx=20, pady=5)
+        
+        self.refresh_detail_table()
+
+    def refresh_detail_table(self):
+        """Refresh tabel detail peminjaman"""
+        for widget in self.scroll_detail.winfo_children():
+            widget.destroy()
+
+        details = PeminjamanDetail.get_by_peminjaman(db, self.current_peminjaman_id)
+
+        if not details:
+            ctk.CTkLabel(
+                self.scroll_detail, 
+                text="Belum ada barang yang dipinjam.", 
+                text_color="gray"
+            ).pack(pady=20)
+            return
+
+        weights = [1, 2, 3, 2, 2, 2]
+        
+        status_colors = {
+            'DIPINJAM': '#F39C12',
+            'KEMBALI': '#27AE60',
+            'RUSAK': '#E74C3C',
+            'HILANG': '#95A5A6'
+        }
+
+        for idx, item in enumerate(details):
+            bg_color = "white" if idx % 2 == 0 else "#ECF0F1"
+            
+            row = ctk.CTkFrame(self.scroll_detail, fg_color=bg_color, corner_radius=5)
+            row.pack(fill="x", pady=2)
+
+            values = [
+                idx + 1,
+                item['kode_full'],
+                item['nama_barang'],
+                item['kondisi_saat_pinjam'] or "-",
+                item['status_pengembalian']
+            ]
+            
+            for i, val in enumerate(values):
+                row.columnconfigure(i, weight=weights[i])
+                
+                if i == 4:  # Status column
+                    status_label = ctk.CTkLabel(
+                        row, 
+                        text=str(val), 
+                        text_color="white",
+                        fg_color=status_colors.get(val, '#95A5A6'),
+                        corner_radius=5,
+                        width=80
+                    )
+                    status_label.grid(row=0, column=i, pady=10, padx=5)
+                else:
+                    ctk.CTkLabel(
+                        row, 
+                        text=str(val), 
+                        text_color="#2C3E50"
+                    ).grid(row=0, column=i, pady=10)
+
+            # Action buttons
+            row.columnconfigure(5, weight=weights[5])
+            action_frame = ctk.CTkFrame(row, fg_color="transparent")
+            action_frame.grid(row=0, column=5)
+
+            if item['status_pengembalian'] == 'DIPINJAM':
+                btn_return = ctk.CTkButton(
+                    action_frame, text="Kembalikan", width=70,
+                    fg_color="#3498DB",
+                    font=("Arial", 11), height=24,
+                    command=lambda x=item: self.open_pengembalian_form(x)
+                )
+                btn_return.pack(side="left", padx=2)
+
+            btn_del = ctk.CTkButton(
+                action_frame, text="Hapus", width=50,
+                fg_color="#C0392B",
+                font=("Arial", 11), height=24,
+                command=lambda x=item: self.delete_detail(x)
+            )
+            btn_del.pack(side="left", padx=2)
+
+    def open_detail_form(self):
+        """Form tambah barang ke peminjaman"""
+        window = ctk.CTkToplevel(self.detail_window)
+        window.title("Tambah Barang")
+        window.geometry("450x350")
+        window.grab_set()
+
+        ctk.CTkLabel(
+            window, 
+            text="Tambah Barang ke Peminjaman", 
+            font=("Arial", 18, "bold")
+        ).pack(pady=20)
+
+        # Dropdown Barang Tersedia
+        ctk.CTkLabel(window, text="Pilih Barang: *").pack(anchor="w", padx=20)
+        
+        barang_tersedia = PeminjamanDetail.get_barang_tersedia(db)
+        
+        if not barang_tersedia:
+            ctk.CTkLabel(
+                window, 
+                text="Tidak ada barang tersedia!", 
+                text_color="red"
+            ).pack(pady=20)
+            return
+        
+        barang_dict = {f"{b['kode_full']} - {b['nama_barang']}": b['id'] for b in barang_tersedia}
+        
+        cb_barang = ctk.CTkComboBox(window, width=400, values=list(barang_dict.keys()))
+        cb_barang.pack(padx=20, pady=(0, 10))
+
+        ctk.CTkLabel(window, text="Kondisi Saat Pinjam:").pack(anchor="w", padx=20)
+        entry_kondisi = ctk.CTkEntry(window, width=400, placeholder_text="Contoh: Baik, Normal, dll")
+        entry_kondisi.pack(padx=20, pady=(0, 20))
+
+        def save_detail():
+            selected = cb_barang.get()
+            if not selected or selected not in barang_dict:
+                messagebox.showwarning("Peringatan", "Pilih barang terlebih dahulu!")
+                return
+            
+            barang_id = barang_dict[selected]
+            kondisi = entry_kondisi.get().strip()
+
+            try:
+                detail = PeminjamanDetail(
+                    peminjaman_id=self.current_peminjaman_id,
+                    barang_id=barang_id,
+                    kondisi_saat_pinjam=kondisi if kondisi else None
+                )
+                ok, msg = detail.create(db)
+
+                if ok:
+                    messagebox.showinfo("Sukses", msg)
+                    window.destroy()
+                    self.refresh_detail_table()
+                    self.refresh_peminjaman_table()
+                else:
+                    messagebox.showerror("Error", msg)
+
+            except Exception as e:
+                messagebox.showerror("Error", f"Gagal menyimpan: {e}")
+
+        ctk.CTkButton(
+            window, 
+            text="TAMBAH BARANG", 
+            fg_color="#27AE60", 
+            width=400, 
+            command=save_detail
+        ).pack(pady=10)
+
+    def open_pengembalian_form(self, data):
+        """Form pengembalian barang"""
+        window = ctk.CTkToplevel(self.detail_window)
+        window.title("Pengembalian Barang")
+        window.geometry("450x400")
+        window.grab_set()
+
+        ctk.CTkLabel(
+            window, 
+            text="Pengembalian Barang", 
+            font=("Arial", 18, "bold")
+        ).pack(pady=20)
+
+        ctk.CTkLabel(
+            window, 
+            text=f"Barang: {data['kode_full']} - {data['nama_barang']}", 
+            font=("Arial", 12)
+        ).pack(pady=(0, 20))
+
+        ctk.CTkLabel(window, text="Status Pengembalian:").pack(anchor="w", padx=20)
+        cb_status = ctk.CTkComboBox(
+            window, 
+            width=400, 
+            values=['KEMBALI', 'RUSAK', 'HILANG']
+        )
+        cb_status.pack(padx=20, pady=(0, 10))
+        cb_status.set('KEMBALI')
+
+        ctk.CTkLabel(window, text="Kondisi Saat Kembali:").pack(anchor="w", padx=20)
+        entry_kondisi = ctk.CTkEntry(window, width=400, placeholder_text="Contoh: Baik, Lecet, dll")
+        entry_kondisi.pack(padx=20, pady=(0, 10))
+
+        ctk.CTkLabel(window, text="Tanggal Kembali: (YYYY-MM-DD, kosongkan untuk hari ini)").pack(anchor="w", padx=20)
+        entry_tanggal = ctk.CTkEntry(window, width=400)
+        entry_tanggal.pack(padx=20, pady=(0, 20))
+        entry_tanggal.insert(0, datetime.now().strftime("%Y-%m-%d"))
+
+        def save_return():
+            status = cb_status.get()
+            kondisi = entry_kondisi.get().strip()
+            tanggal_str = entry_tanggal.get().strip()
+
+            # Validasi tanggal
+            try:
+                if tanggal_str:
+                    tanggal = datetime.strptime(tanggal_str, "%Y-%m-%d").date()
+                else:
+                    tanggal = datetime.now().date()
+            except ValueError:
+                messagebox.showwarning("Peringatan", "Format tanggal tidak valid! Gunakan YYYY-MM-DD")
+                return
+
+            try:
+                detail = PeminjamanDetail(
+                    id=data['id'],
+                    status_pengembalian=status,
+                    kondisi_saat_kembali=kondisi if kondisi else None,
+                    tanggal_kembali=tanggal
+                )
+                ok, msg = detail.update(db)
+
+                if ok:
+                    messagebox.showinfo("Sukses", msg)
+                    window.destroy()
+                    self.refresh_detail_table()
+                    self.refresh_peminjaman_table()
+                else:
+                    messagebox.showerror("Error", msg)
+
+            except Exception as e:
+                messagebox.showerror("Error", f"Gagal menyimpan: {e}")
+
+        ctk.CTkButton(
+            window, 
+            text="SIMPAN PENGEMBALIAN", 
+            fg_color="#27AE60", 
+            width=400, 
+            command=save_return
+        ).pack(pady=10)
+
+    def delete_detail(self, data):
+        """Hapus detail peminjaman"""
+        confirm = messagebox.askyesno(
+            "Konfirmasi", 
+            f"Yakin ingin menghapus barang '{data['nama_barang']}' dari peminjaman ini?"
+        )
+        if confirm:
+            try:
+                detail = PeminjamanDetail(id=data['id'])
+                ok, msg = detail.delete(db)
+                if ok:
+                    self.refresh_detail_table()
+                    self.refresh_peminjaman_table()
+                    messagebox.showinfo("Info", msg)
+                else:
+                    messagebox.showerror("Error", msg)
+            except Exception as e:
+                messagebox.showerror("Error", f"Gagal menghapus: {e}")
 
     def logout(self):
         self.current_user = None
