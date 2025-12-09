@@ -70,8 +70,6 @@ class App(ctk.CTk):
             self.carousel_timer = self.after(4000, self.carousel_next_auto)
 
     def clear_main_frame(self):
-        """Membersihkan frame utama dan MENGHENTIKAN TIMER CAROUSEL"""
-        # 1. Matikan timer jika sedang berjalan
         if self.carousel_timer:
             try:
                 self.after_cancel(self.carousel_timer)
@@ -79,7 +77,7 @@ class App(ctk.CTk):
                 pass
             self.carousel_timer = None
 
-        # 2. Hapus semua widget
+        #  Hapus semua widget
         for widget in self.main_container.winfo_children():
             widget.destroy()
 
@@ -88,7 +86,6 @@ class App(ctk.CTk):
         self.sidebar.pack(side="left", fill="y")
         self.sidebar.pack_propagate(False)
 
-        # Tampilkan gambar pertama jika ada
         initial_img = self.carousel_ctk_images[0] if self.carousel_ctk_images else None
         self.label_sidebar = ctk.CTkLabel(self.sidebar, text="", image=initial_img)
         self.label_sidebar.place(relx=0.5, rely=0.5, anchor="center")
@@ -247,29 +244,47 @@ class App(ctk.CTk):
         except Exception as e:
             self.status_label_register.configure(text=f"Error: {str(e)}")
 
-    # --- DASHBOARD SYSTEM ---
     def show_dashboard(self):
         self.clear_main_frame()
         
         dashboard_container = ctk.CTkFrame(self.main_container, corner_radius=0, fg_color="white")
         dashboard_container.pack(fill="both", expand=True)
-        
-        # Sidebar
-        sidebar_dashboard = ctk.CTkFrame(dashboard_container, width=250, corner_radius=0, fg_color="#2C3E50")
+
+
+        navbar = ctk.CTkFrame(dashboard_container, height=60, fg_color="#021248", corner_radius=0)
+        navbar.pack(fill="x", side="top")
+
+        navbar.pack_propagate(False)
+
+        navbar_title = ctk.CTkLabel(
+            navbar,
+            text="Dashboard",
+            font=("Arial", 20, "bold"),
+            text_color="white"
+        )
+        navbar_title.pack(side="left", padx=20)
+
+  
+        sidebar_dashboard = ctk.CTkFrame(
+            dashboard_container, width=250, corner_radius=0, fg_color="#4756A6"
+        )
         sidebar_dashboard.pack(side="left", fill="y")
         sidebar_dashboard.pack_propagate(False)
-        
+
         # Sidebar Header
-        sidebar_header = ctk.CTkFrame(sidebar_dashboard, fg_color="#34495E", height=100)
+        sidebar_header = ctk.CTkFrame(sidebar_dashboard, fg_color="#a8a6d9", height=70)
         sidebar_header.pack(fill="x", padx=10, pady=10)
         sidebar_header.pack_propagate(False)
-        
-        display_name = self.current_user.username if hasattr(self.current_user, 'username') else "User"
-        welcome_label_sidebar = ctk.CTkLabel(
-            sidebar_header, text=f"Halo, {display_name}!", font=("Arial", 16, "bold"), text_color="white"
-        )
-        welcome_label_sidebar.pack(pady=20)
-        
+
+        # display_name = self.current_user.username if hasattr(self.current_user, 'username') else "User"
+        # welcome_label_sidebar = ctk.CTkLabel(
+        #     sidebar_header,
+        #     text=f"Halo, {display_name}!",
+        #     font=("Arial", 16, "bold"),
+        #     text_color="white"
+        # )
+        # welcome_label_sidebar.pack(pady=20)
+
         # Menu Items
         menu_items = [
             ("Dashboard"  , "dashboard"),
@@ -279,31 +294,48 @@ class App(ctk.CTk):
             ("Peminjaman" , "Peminjaman"),
             ("Log History" , "History"),
         ]
-        
+
         self.sidebar_buttons = {}
+
         for text, key in menu_items:
+            print("DEBUG TEXT KEY = = = = ", text, key)
             btn = ctk.CTkButton(
-                sidebar_dashboard, text=text, fg_color="transparent", hover_color="#34495E",
-                anchor="w", font=("Arial", 14), height=45,
+                sidebar_dashboard,
+                text=text,
+                fg_color="transparent",
+                hover_color="#394691",
+                anchor="w",
+                font=("Arial", 14),
+                height=45,
+                text_color="white",
                 command=lambda k=key: self.show_dashboard_content(k)
             )
             btn.pack(fill="x", padx=10, pady=5)
             self.sidebar_buttons[key] = btn
-        
+
         # Logout Button
         logout_frame = ctk.CTkFrame(sidebar_dashboard, fg_color="transparent")
         logout_frame.pack(side="bottom", fill="x", padx=10, pady=20)
+
         btn_logout_sidebar = ctk.CTkButton(
-            logout_frame, text="🚪 Logout", fg_color="#E74C3C", hover_color="#C0392B",
+            logout_frame,
+            text="Logout",
+            fg_color="#E74C3C",
+            hover_color="#C0392B",
             command=self.logout
         )
         btn_logout_sidebar.pack(fill="x")
-        
-        # Content Area
-        self.content_area = ctk.CTkFrame(dashboard_container, corner_radius=0, fg_color="#ECF0F1")
-        self.content_area.pack(side="right", fill="both", expand=True)
-        
+
+        content_container = ctk.CTkFrame(
+            dashboard_container,
+            corner_radius=0,
+            fg_color="#F5F6FA"
+        )
+        content_container.pack(side="right", fill="both", expand=True)
+
+        self.content_area = content_container
         self.show_dashboard_content("dashboard")
+
 
     def show_dashboard_content(self, content_type):
         """Routing Konten Dashboard"""
@@ -312,22 +344,22 @@ class App(ctk.CTk):
         
         # Highlight tombol aktif
         for key, btn in self.sidebar_buttons.items():
-            btn.configure(fg_color="#34495E" if key == content_type else "transparent")
+            btn.configure(fg_color="#2E3A7A" if key == content_type else "transparent")
         
         # Header Area
-        header_frame = ctk.CTkFrame(self.content_area, fg_color="white", height=80)
-        header_frame.pack(fill="x", padx=20, pady=20)
-        header_frame.pack_propagate(False)
+        # header_frame = ctk.CTkFrame(self.content_area, fg_color="white", height=80)
+        # header_frame.pack(fill="x", padx=20, pady=20)
+        # header_frame.pack_propagate(False)
         
-        titles = {
-            "dashboard": "Dashboard Utama", "Kategori": "Kategori Barang",
-            "Users": "Manajemen Pengguna", "Barang": "Manajemen Produk",
-            "Peminjaman": "Data Peminjaman", "History" : "Log Barang"
-        }
+        # titles = {
+        #     "dashboard": "Dashboard Utama", "Kategori": "Kategori Barang",
+        #     "Users": "Manajemen Pengguna", "Barang": "Manajemen Produk",
+        #     "Peminjaman": "Data Peminjaman", "History" : "Log Barang"
+        # }
         
-        ctk.CTkLabel(
-            header_frame, text=titles.get(content_type, "Dashboard"), font=("Arial", 24, "bold")
-        ).pack(side="left", padx=30, pady=20)
+        # ctk.CTkLabel(
+        #     header_frame, text=titles.get(content_type, "Dashboard"), font=("Arial", 24, "bold")
+        # ).pack(side="left", padx=30, pady=20)
         
         # Frame Konten Dinamis
         content_frame = ctk.CTkFrame(self.content_area, fg_color="transparent")
@@ -351,26 +383,24 @@ class App(ctk.CTk):
         """Tampilan Dashboard Mirip Desain UI"""
         
         # --- Konfigurasi Warna (Sesuai Gambar) ---
-        COLOR_BG_STATS_CONTAINER = "#9090E8"  # Ungu Muda (Background kotak besar)
-        COLOR_CARD_BG = "#2A2A72"             # Biru Tua (Kartu statistik)
+        COLOR_BG_STATS_CONTAINER = "#9090E8"  
+        COLOR_CARD_BG = "#2A2A72"       
         COLOR_TEXT_WHITE = "#FFFFFF"
-        COLOR_HEADER_TABLE = "#E0E0E0"        # Abu-abu header tabel
-        COLOR_STATUS_GREEN = "#2ECC71"        # Hijau tombol status
-        COLOR_DIVIDER = "#CCCCCC"             # Warna garis pemisah tabel
+        COLOR_HEADER_TABLE = "#E0E0E0"     
+        COLOR_STATUS_GREEN = "#2ECC71"     
+        COLOR_DIVIDER = "#CCCCCC"           
 
         dash_model = Dashboard(db)
         stats = dash_model.get_stats()
         recent_loans = dash_model.get_recent_loans()
 
-        # =========================================
-        # 1. HEADER SECTION (Home & Inventory)
-        # =========================================
+
         header_frame = ctk.CTkFrame(parent_frame, fg_color="transparent")
         header_frame.pack(fill="x", pady=(0, 20))
 
         # Kiri: Home & Nama User
         left_header = ctk.CTkFrame(header_frame, fg_color="transparent")
-        left_header.pack(side="left")
+        left_header.pack(side="left", pady=(10, 10))
 
         ctk.CTkLabel(
             left_header, text="Home", 
@@ -378,16 +408,11 @@ class App(ctk.CTk):
         ).pack(anchor="w", pady=(0, 0))
 
 
-        # Kanan: INVENTORY
         ctk.CTkLabel(
             header_frame, text="INVENTORY", 
             font=("Arial", 24, "bold"), text_color="black"
         ).pack(side="right", anchor="center")
 
-        # =========================================
-        # 2. STATISTICS SECTION (Blue Box)
-        # =========================================
-        # Wadah Besar Ungu Muda
         stats_container = ctk.CTkFrame(parent_frame, fg_color=COLOR_BG_STATS_CONTAINER, corner_radius=20)
         stats_container.pack(fill="x", pady=(0, 30), ipady=15) # ipady untuk padding vertikal dalam
 
@@ -419,10 +444,6 @@ class App(ctk.CTk):
                 font=("Arial", 12), text_color="#D1D1D1"
             ).place(relx=0.5, rely=0.8, anchor="center")
 
-        # =========================================
-        # 3. TABEL PEMINJAMAN
-        # =========================================
-        
         # Container Tabel
         table_outer_frame = ctk.CTkFrame(parent_frame, fg_color="transparent")
         table_outer_frame.pack(fill="both", expand=True)
@@ -826,13 +847,14 @@ class App(ctk.CTk):
 
 
     def show_products_content(self, parent_frame):
+        # --- Bagian Judul dan Tombol Tambah ---
         top_frame = ctk.CTkFrame(parent_frame, fg_color="transparent")
         top_frame.pack(fill="x", pady=(0, 20))
 
         ctk.CTkLabel(
             top_frame, 
             text="Daftar Barang", 
-            font=("Arial", 20, "bold"),
+            font=("Arial", 24, "bold"),
             text_color="#2C3E50"
         ).pack(side="left")
 
@@ -841,78 +863,126 @@ class App(ctk.CTk):
             text="+ Tambah Barang",
             fg_color="#27AE60",
             hover_color="#2ECC71",
+            font=("Arial", 13, "bold"),
+            height=35,
             command=lambda: self.open_barang_form()
         )
         btn_add.pack(side="right")
 
-        header_frame = ctk.CTkFrame(parent_frame, fg_color="#34495E", height=40)
-        header_frame.pack(fill="x")
-        
-        headers = ["ID", "Kategori", "Kode Barang", "Nama Barang", "Kondisi", "Status", "Aksi"]
-        weights = [1, 2, 2, 3, 2, 2, 2]
-
-        for i, h in enumerate(headers):
-            header_frame.columnconfigure(i, weight=weights[i])
-            ctk.CTkLabel(header_frame, text=h, text_color="white", font=("Arial", 12, "bold")).grid(row=0, column=i, pady=10, sticky="ew")
-
+        # --- Area Scroll untuk Kartu ---
+        # Tidak perlu header frame lagi
         self.scroll_barang = ctk.CTkScrollableFrame(parent_frame, fg_color="transparent")
         self.scroll_barang.pack(fill="both", expand=True, pady=5)
         
+        # Konfigurasi kolom agar kartu lebar merata (responsif)
+        # Kita set agar ada 3 kolom (0, 1, 2)
+        self.scroll_barang.columnconfigure(0, weight=1)
+        self.scroll_barang.columnconfigure(1, weight=1)
+        self.scroll_barang.columnconfigure(2, weight=1)
+
         self.refresh_barang_table()
 
     def refresh_barang_table(self):
+        # Hapus semua widget lama
         for widget in self.scroll_barang.winfo_children():
             widget.destroy()
 
         data_barang = Barang.get_all(db)
 
         if not data_barang:
-            ctk.CTkLabel(self.scroll_barang, text="Belum ada barang.", text_color="gray").pack(pady=20)
+            ctk.CTkLabel(
+                self.scroll_barang, 
+                text="Belum ada data barang.", 
+                text_color="gray",
+                font=("Arial", 14)
+            ).pack(pady=40)
             return
 
-        weights = [1, 2, 2, 3, 2, 2, 2]
-        counter = 0
+        # Konfigurasi Grid
+        columns_per_row = 3  # Jumlah kartu per baris
+
         for idx, item in enumerate(data_barang):
-            bg_color = "white" if idx % 2 == 0 else "#ECF0F1"
-            
-            row = ctk.CTkFrame(self.scroll_barang, fg_color=bg_color, corner_radius=5)
-            row.pack(fill="x", pady=2)
+            # Hitung posisi baris dan kolom
+            row_pos = idx // columns_per_row
+            col_pos = idx % columns_per_row
 
+            # --- Membuat Kartu (Card) ---
+            card = ctk.CTkFrame(
+                self.scroll_barang, 
+                fg_color="white",       # Warna latar kartu putih agar bersih
+                corner_radius=10,       # Sudut membulat
+                border_width=1,         # Border tipis
+                border_color="#BDC3C7"  # Warna border abu-abu
+            )
+            # Grid dengan padding agar ada jarak antar kartu
+            card.grid(row=row_pos, column=col_pos, sticky="nsew", padx=10, pady=10)
+
+            # Kode Barang (Kecil di atas)
             kode_full = f"{item['kode_prefix']}-{item['kode_barang']}"
+            ctk.CTkLabel(
+                card, 
+                text=f"{item['nama_kategori']} • {kode_full}", 
+                font=("Arial", 11),
+                text_color="#7F8C8D"
+            ).pack(fill="x", padx=15, pady=(15, 0), anchor="w")
 
-            counter += 1
-            values = [
-                counter,
-                item['nama_kategori'],
-                kode_full,
-                item['nama_barang'],
-                item['kondisi'],
-                item['status']
-            ]
+            # Nama Barang (Besar & Bold)
+            ctk.CTkLabel(
+                card, 
+                text=item['nama_barang'], 
+                font=("Arial", 16, "bold"),
+                text_color="#2C3E50",
+                wraplength=200,  # Agar teks turun ke bawah jika kepanjangan
+                justify="left"
+            ).pack(fill="x", padx=15, pady=(0, 10), anchor="w")
+
+            # --- Info Status & Kondisi (Badge Style) ---
+            info_frame = ctk.CTkFrame(card, fg_color="transparent")
+            info_frame.pack(fill="x", padx=15, pady=(0, 15))
+
+            # Warna teks status biar lebih informatif
+            status_color = "#27AE60" if item['status'] == "TERSEDIA" else "#C0392B" 
             
-            for i, val in enumerate(values):
-                row.columnconfigure(i, weight=weights[i])
-                ctk.CTkLabel(row, text=str(val), text_color="#2C3E50").grid(row=0, column=i, pady=10)
+            # Label Kondisi
+            ctk.CTkLabel(info_frame, text=f"Kondisi: {item['kondisi']}", font=("Arial", 12), text_color="#34495E").pack(side="left")
+            
+            # Label Status (Kanan)
+            ctk.CTkLabel(
+                info_frame, 
+                text=item['status'], 
+                font=("Arial", 12, "bold"), 
+                text_color=status_color
+            ).pack(side="right")
 
-            row.columnconfigure(6, weight=weights[6])
-            action_frame = ctk.CTkFrame(row, fg_color="transparent")
-            action_frame.grid(row=0, column=6)
+            # --- Tombol Aksi (Full Width di Bawah) ---
+            action_frame = ctk.CTkFrame(card, fg_color="transparent", height=40)
+            action_frame.pack(fill="x", padx=10, pady=(0, 10))
+            
+            # Grid 2 kolom untuk tombol agar besarnya sama (50:50)
+            action_frame.columnconfigure(0, weight=1)
+            action_frame.columnconfigure(1, weight=1)
 
             btn_edit = ctk.CTkButton(
-                action_frame, text="Edit", width=50,
-                fg_color="#F39C12",
-                font=("Arial", 11), height=24,
+                action_frame, 
+                text="Edit", 
+                fg_color="#F39C12", 
+                hover_color="#D68910",
+                font=("Arial", 12, "bold"),
+                height=30,
                 command=lambda x=item: self.open_barang_form(x)
             )
-            btn_edit.pack(side="left", padx=2)
+            btn_edit.grid(row=0, column=0, padx=(0, 5), sticky="ew")
 
             btn_del = ctk.CTkButton(
-                action_frame, text="Hapus", width=50,
-                fg_color="#C0392B",
-                font=("Arial", 11), height=24,
+                action_frame, 
+                text="Hapus", 
+                fg_color="#E74C3C", 
+                hover_color="#C0392B",
+                font=("Arial", 12, "bold"),
+                height=30,
                 command=lambda x=item: self.delete_barang(x)
             )
-            btn_del.pack(side="left", padx=2)
+            btn_del.grid(row=0, column=1, padx=(5, 0), sticky="ew")
 
     def open_barang_form(self, data=None):
         window = ctk.CTkToplevel(self)
@@ -1013,8 +1083,6 @@ class App(ctk.CTk):
                 messagebox.showerror("Error", f"Gagal menghapus: {e}")
 
     def show_peminjaman_content(self, parent_frame):
-        """Menampilkan halaman peminjaman"""
-        # Header
         top_frame = ctk.CTkFrame(parent_frame, fg_color="transparent")
         top_frame.pack(fill="x", pady=(0, 20))
 
@@ -1034,30 +1102,12 @@ class App(ctk.CTk):
         )
         btn_add.pack(side="right")
 
-        # Header tabel
-        header_frame = ctk.CTkFrame(parent_frame, fg_color="#34495E", height=40)
-        header_frame.pack(fill="x")
-        
-        headers = ["No", "Nama Peminjam", "Tgl Pinjam", "Tgl Kembali", "Status", "Jml Barang", "Aksi"]
-        weights = [1, 3, 2, 2, 2, 1, 3]
-
-        for i, h in enumerate(headers):
-            header_frame.columnconfigure(i, weight=weights[i])
-            ctk.CTkLabel(
-                header_frame, 
-                text=h, 
-                text_color="white", 
-                font=("Arial", 12, "bold")
-            ).grid(row=0, column=i, pady=10, sticky="ew")
-
-        # Scrollable frame untuk data
         self.scroll_peminjaman = ctk.CTkScrollableFrame(parent_frame, fg_color="transparent")
         self.scroll_peminjaman.pack(fill="both", expand=True, pady=5)
         
         self.refresh_peminjaman_table()
 
     def refresh_peminjaman_table(self):
-        """Refresh tabel peminjaman"""
         for widget in self.scroll_peminjaman.winfo_children():
             widget.destroy()
 
@@ -1071,90 +1121,142 @@ class App(ctk.CTk):
             ).pack(pady=20)
             return
 
-        weights = [1, 3, 2, 2, 2, 1, 3]
+        status_colors = {
+            'DIPROSES': '#3498DB',
+            'DIPINJAM': '#F39C12',
+            'TERLAMBAT': '#E74C3C',
+            'SELESAI': '#27AE60',
+            'DIBATALKAN': '#95A5A6'
+        }
         
-        for idx, item in enumerate(data_peminjaman):
-            bg_color = "white" if idx % 2 == 0 else "#ECF0F1"
-            
-            row = ctk.CTkFrame(self.scroll_peminjaman, fg_color=bg_color, corner_radius=5)
-            row.pack(fill="x", pady=2)
+        for item in data_peminjaman:
+            card = ctk.CTkFrame(self.scroll_peminjaman, fg_color="white", corner_radius=10)
+            card.pack(fill="x", pady=8, padx=5)
 
-            # Format tanggal
+            # --- Header: Nama & Status ---
+            header_frame = ctk.CTkFrame(card, fg_color="transparent")
+            header_frame.pack(fill="x", padx=15, pady=(15, 5))
+
+            ctk.CTkLabel(
+                header_frame, 
+                text=item['nama_peminjam'], 
+                font=("Arial", 16, "bold"),
+                text_color="#2C3E50"
+            ).pack(side="left")
+
+            status_val = item['status']
+            ctk.CTkLabel(
+                header_frame, 
+                text=status_val, 
+                text_color="white",
+                fg_color=status_colors.get(status_val, '#95A5A6'),
+                corner_radius=6,
+                width=80,
+                height=24,
+                font=("Arial", 11, "bold")
+            ).pack(side="right")
+
+            # --- Body: Info Grid ---
+            info_frame = ctk.CTkFrame(card, fg_color="#F7F9F9", corner_radius=6)
+            info_frame.pack(fill="x", padx=15, pady=10)
+
             tgl_pinjam = item['tanggal_pinjam'].strftime("%d/%m/%Y") if item['tanggal_pinjam'] else "-"
             tgl_kembali = item['tanggal_kembali'].strftime("%d/%m/%Y") if item['tanggal_kembali'] else "-"
-            
-            # Status dengan warna
-            status_colors = {
-                'DIPROSES': '#3498DB',
-                'DIPINJAM': '#F39C12',
-                'TERLAMBAT': '#E74C3C',
-                'SELESAI': '#27AE60',
-                'DIBATALKAN': '#95A5A6'
-            }
+            progress_barang = f"{item['belum_kembali']} / {item['jumlah_barang']} Unit"
 
-            values = [
-                idx + 1,
-                item['nama_peminjam'],
-                tgl_pinjam,
-                tgl_kembali,
-                item['status'],
-                f"{item['belum_kembali']}/{item['jumlah_barang']}"
+            infos = [
+                ("Tgl Pinjam", tgl_pinjam),
+                ("Tgl Kembali", tgl_kembali),
+                ("Barang Dipinjam", progress_barang)
             ]
-            
-            for i, val in enumerate(values):
-                row.columnconfigure(i, weight=weights[i])
-                
-                if i == 4:  # Status column
-                    status_label = ctk.CTkLabel(
-                        row, 
-                        text=str(val), 
-                        text_color="white",
-                        fg_color=status_colors.get(val, '#95A5A6'),
-                        corner_radius=5,
-                        width=80
-                    )
-                    status_label.grid(row=0, column=i, pady=10, padx=5)
-                else:
-                    ctk.CTkLabel(
-                        row, 
-                        text=str(val), 
-                        text_color="#2C3E50"
-                    ).grid(row=0, column=i, pady=10)
 
-            # Action buttons
-            row.columnconfigure(6, weight=weights[6])
-            action_frame = ctk.CTkFrame(row, fg_color="transparent")
-            action_frame.grid(row=0, column=6)
+            for i, (label, val) in enumerate(infos):
+                info_frame.columnconfigure(i, weight=1)
+                box = ctk.CTkFrame(info_frame, fg_color="transparent")
+                box.grid(row=0, column=i, pady=8, padx=10, sticky="ew")
+                ctk.CTkLabel(box, text=label, font=("Arial", 10), text_color="gray").pack()
+                ctk.CTkLabel(box, text=val, font=("Arial", 12, "bold"), text_color="#34495E").pack()
 
-            btn_detail = ctk.CTkButton(
-                action_frame, text="Detail", width=50,
-                fg_color="#3498DB",
-                font=("Arial", 11), height=24,
+            # --- Footer: Tombol Aksi ---
+            action_frame = ctk.CTkFrame(card, fg_color="transparent")
+            action_frame.pack(fill="x", padx=15, pady=(0, 15))
+
+            # 1. Tombol Detail (Selalu ada)
+            ctk.CTkButton(
+                action_frame, text="Detail", width=80, height=28,
+                fg_color="#34495E", hover_color="#2C3E50", font=("Arial", 11),
                 command=lambda x=item: self.show_peminjaman_detail(x)
-            )
-            btn_detail.pack(side="left", padx=2)
+            ).pack(side="right", padx=(5, 0))
 
-            btn_edit = ctk.CTkButton(
-                action_frame, text="Edit", width=50,
-                fg_color="#F39C12",
-                font=("Arial", 11), height=24,
-                command=lambda x=item: self.open_peminjaman_form(x)
-            )
-            btn_edit.pack(side="left", padx=2)
+            # 2. Tombol Aksi Cepat (Next Action berdasarkan Status)
+            next_actions = Peminjaman.get_next_action(status_val)
+            for action_code, action_label, action_color in next_actions:
+                ctk.CTkButton(
+                    action_frame, text=action_label, width=80, height=28,
+                    fg_color=action_color, font=("Arial", 11),
+                    command=lambda x=item, ac=action_code: self.handle_status_change(x, ac)
+                ).pack(side="right", padx=(5, 0))
 
-            btn_del = ctk.CTkButton(
-                action_frame, text="Hapus", width=50,
-                fg_color="#C0392B",
-                font=("Arial", 11), height=24,
-                command=lambda x=item: self.delete_peminjaman(x)
-            )
-            btn_del.pack(side="left", padx=2)
+            # 3. Tombol Edit (Hanya jika belum final)
+            if Peminjaman.is_editable(status_val):
+                ctk.CTkButton(
+                    action_frame, text="Edit", width=80, height=28,
+                    fg_color="#F39C12", hover_color="#E67E22", font=("Arial", 11),
+                    command=lambda x=item: self.open_peminjaman_form(x)
+                ).pack(side="right", padx=(5, 0))
+
+            # 4. Tombol Batalkan (Jika belum final)
+            if status_val not in Peminjaman.FINAL_STATUS:
+                ctk.CTkButton(
+                    action_frame, text="Batal", width=80, height=28,
+                    fg_color="#C0392B", hover_color="#922B21", font=("Arial", 11),
+                    command=lambda x=item: self.cancel_peminjaman(x)
+                ).pack(side="left")
+            else:
+                # Jika sudah final, tampilkan tombol hapus history
+                ctk.CTkButton(
+                    action_frame, text="Hapus", width=80, height=28,
+                    fg_color="#7F8C8D", hover_color="#95A5A6", font=("Arial", 11),
+                    command=lambda x=item: self.delete_peminjaman(x)
+                ).pack(side="left")
+
+    def handle_status_change(self, item, action_code):
+        """Menangani perubahan status dari tombol cepat di kartu"""
+        success = False
+        msg = ""
+
+        confirm_msg = f"Anda yakin ingin mengubah status menjadi {action_code}?"
+        if not messagebox.askyesno("Konfirmasi", confirm_msg):
+            return
+
+        if action_code == 'DIPINJAM':
+            success, msg = Peminjaman.proses_to_dipinjam(db, item['id'])
+        elif action_code == 'SELESAI':
+            success, msg = Peminjaman.dipinjam_to_selesai(db, item['id'])
+        elif action_code == 'TERLAMBAT':
+            success, msg = Peminjaman.dipinjam_to_terlambat(db, item['id'])
+        
+        if success:
+            messagebox.showinfo("Sukses", msg)
+            self.refresh_peminjaman_table()
+        else:
+            messagebox.showerror("Gagal", msg)
+
+    def cancel_peminjaman(self, item):
+        """Wrapper untuk membatalkan peminjaman"""
+        if messagebox.askyesno("Batalkan", f"Batalkan peminjaman {item['nama_peminjam']}?"):
+            success, msg = Peminjaman.batalkan(db, item['id'])
+            if success:
+                messagebox.showinfo("Sukses", msg)
+                self.refresh_peminjaman_table()
+            else:
+                messagebox.showerror("Gagal", msg)
 
     def open_peminjaman_form(self, data=None):
-        """Form tambah/edit peminjaman"""
+        """Form tambah/edit - Status input dihapus karena dihandle logic"""
         window = ctk.CTkToplevel(self)
         window.title("Form Peminjaman")
-        window.geometry("500x550")
+        window.geometry("500x450")
         window.grab_set()
 
         ctk.CTkLabel(
@@ -1163,7 +1265,6 @@ class App(ctk.CTk):
             font=("Arial", 18, "bold")
         ).pack(pady=20)
 
-        # Form fields
         ctk.CTkLabel(window, text="Nama Peminjam: *").pack(anchor="w", padx=20)
         entry_nama = ctk.CTkEntry(window, width=450)
         entry_nama.pack(padx=20, pady=(0, 10))
@@ -1176,15 +1277,6 @@ class App(ctk.CTk):
         entry_tgl_kembali = ctk.CTkEntry(window, width=450)
         entry_tgl_kembali.pack(padx=20, pady=(0, 10))
 
-        ctk.CTkLabel(window, text="Status:").pack(anchor="w", padx=20)
-        cb_status = ctk.CTkComboBox(
-            window, 
-            width=450, 
-            values=['DIPROSES', 'DIPINJAM', 'TERLAMBAT', 'SELESAI', 'DIBATALKAN']
-        )
-        cb_status.pack(padx=20, pady=(0, 10))
-        cb_status.set('DIPROSES')
-
         ctk.CTkLabel(window, text="Keterangan:").pack(anchor="w", padx=20)
         entry_keterangan = ctk.CTkTextbox(window, width=450, height=100)
         entry_keterangan.pack(padx=20, pady=(0, 20))
@@ -1193,58 +1285,54 @@ class App(ctk.CTk):
         if data:
             entry_nama.insert(0, data['nama_peminjam'])
             if data['tanggal_pinjam']:
-                entry_tgl_pinjam.insert(0, data['tanggal_pinjam'].strftime("%Y-%m-%d"))
+                val_pinjam = data['tanggal_pinjam']
+                if isinstance(val_pinjam, str): # Handle jika string
+                    val_pinjam = datetime.strptime(val_pinjam, "%Y-%m-%d").date()
+                entry_tgl_pinjam.insert(0, val_pinjam.strftime("%Y-%m-%d"))
+                
             if data['tanggal_kembali']:
-                entry_tgl_kembali.insert(0, data['tanggal_kembali'].strftime("%Y-%m-%d"))
-            cb_status.set(data['status'])
+                val_kembali = data['tanggal_kembali']
+                if isinstance(val_kembali, str):
+                    val_kembali = datetime.strptime(val_kembali, "%Y-%m-%d").date()
+                entry_tgl_kembali.insert(0, val_kembali.strftime("%Y-%m-%d"))
+
             if data['keterangan']:
                 entry_keterangan.insert("1.0", data['keterangan'])
-
-        def validate_date(date_str):
-            """Validasi format tanggal"""
-            if not date_str or date_str.strip() == "":
-                return None
-            try:
-                return datetime.strptime(date_str.strip(), "%Y-%m-%d").date()
-            except ValueError:
-                return False
 
         def save_data():
             nama = entry_nama.get().strip()
             tgl_pinjam_str = entry_tgl_pinjam.get().strip()
             tgl_kembali_str = entry_tgl_kembali.get().strip()
-            status = cb_status.get()
             keterangan = entry_keterangan.get("1.0", "end-1c").strip()
 
-            # Validasi tanggal
-            tgl_pinjam = validate_date(tgl_pinjam_str)
-            if tgl_pinjam is False:
-                messagebox.showwarning("Peringatan", "Format tanggal pinjam tidak valid! Gunakan YYYY-MM-DD")
-                return
-            
-            tgl_kembali = validate_date(tgl_kembali_str)
-            if tgl_kembali is False:
-                messagebox.showwarning("Peringatan", "Format tanggal kembali tidak valid! Gunakan YYYY-MM-DD")
+            if not tgl_pinjam_str:
+                messagebox.showwarning("Warning", "Tanggal pinjam wajib diisi")
                 return
 
             try:
+                # Konversi string tanggal
+                tgl_pinjam = datetime.strptime(tgl_pinjam_str, "%Y-%m-%d").date()
+                tgl_kembali = None
+                if tgl_kembali_str:
+                    tgl_kembali = datetime.strptime(tgl_kembali_str, "%Y-%m-%d").date()
+
                 if data:
+                    # Update (Status tidak berubah)
                     peminjaman = Peminjaman(
                         id=data['id'],
                         nama_peminjam=nama,
                         tanggal_pinjam=tgl_pinjam,
                         tanggal_kembali=tgl_kembali,
-                        status=status,
-                        keterangan=keterangan if keterangan else None
+                        keterangan=keterangan
                     )
                     ok, msg = peminjaman.update(db)
                 else:
+                    # Create (Status otomatis DIPROSES)
                     peminjaman = Peminjaman(
                         nama_peminjam=nama,
                         tanggal_pinjam=tgl_pinjam,
                         tanggal_kembali=tgl_kembali,
-                        status=status,
-                        keterangan=keterangan if keterangan else None
+                        keterangan=keterangan
                     )
                     ok, msg = peminjaman.create(db)
 
@@ -1252,15 +1340,16 @@ class App(ctk.CTk):
                     messagebox.showinfo("Sukses", msg)
                     window.destroy()
                     self.refresh_peminjaman_table()
-                    
-                    # Jika baru tambah, langsung buka form detail
+                    # Jika data baru, buka detail untuk tambah barang
                     if not data and peminjaman.id:
                         self.show_peminjaman_detail({'id': peminjaman.id, 'nama_peminjam': nama})
                 else:
                     messagebox.showerror("Error", msg)
 
+            except ValueError:
+                messagebox.showwarning("Error", "Format tanggal salah! Gunakan YYYY-MM-DD")
             except Exception as e:
-                messagebox.showerror("Error", f"Gagal menyimpan: {e}")
+                messagebox.showerror("Error", f"Terjadi kesalahan: {e}")
 
         ctk.CTkButton(
             window, 
@@ -1271,22 +1360,19 @@ class App(ctk.CTk):
         ).pack(pady=10)
 
     def delete_peminjaman(self, data):
-        """Hapus peminjaman"""
+        """Hapus permanen peminjaman (biasanya untuk history lama)"""
         confirm = messagebox.askyesno(
-            "Konfirmasi", 
-            f"Yakin ingin menghapus peminjaman '{data['nama_peminjam']}'?\n\nSemua detail barang juga akan dihapus!"
+            "Hapus Permanen", 
+            f"Hapus data peminjaman '{data['nama_peminjam']}' secara permanen?"
         )
         if confirm:
-            try:
-                peminjaman = Peminjaman(id=data['id'])
-                ok, msg = peminjaman.delete(db)
-                if ok:
-                    self.refresh_peminjaman_table()
-                    messagebox.showinfo("Info", msg)
-                else:
-                    messagebox.showerror("Error", msg)
-            except Exception as e:
-                messagebox.showerror("Error", f"Gagal menghapus: {e}")
+            peminjaman = Peminjaman(id=data['id'])
+            ok, msg = peminjaman.delete(db)
+            if ok:
+                self.refresh_peminjaman_table()
+                messagebox.showinfo("Info", msg)
+            else:
+                messagebox.showerror("Error", msg)
 
     def show_peminjaman_detail(self, data):
         """Tampilkan detail peminjaman (barang yang dipinjam)"""
@@ -1603,9 +1689,6 @@ class App(ctk.CTk):
             font=("Arial", 20, "bold"),
             text_color="#2C3E50"
         ).pack(side="left")
-
-        # Tidak ada tombol tambah karena log bersifat otomatis
-        # ===============================================
 
         # Header tabel
         header_frame = ctk.CTkFrame(parent_frame, fg_color="#34495E", height=40)
